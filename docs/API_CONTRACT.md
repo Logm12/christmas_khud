@@ -165,3 +165,9 @@ Headers: `Idempotency-Key: <uuid>`
 - `PATCH /api/admin/wishes/{id}` — Body: `{ "action": "approve" | "reject" | "hide" | "delete" }` -> `200 { "id": "...", "status": "..." }` (`409 CONFLICT` on invalid transition)
 - `GET /api/admin/reports?cursor=...&limit=20` -> `200 { "items": AdminReportGroup[], "next_cursor": string | null }`
 - `PATCH /api/admin/reports/{wishId}` — Body: `{ "action": "retain" | "hide" | "delete" }` -> `200 { "wish_id": "...", "status": "...", "resolved_count": 1 }`
+
+---
+
+## 5. Pending Backend Dependencies
+- **Independent Recipient Consent Verification**: The frontend reads and displays `recipient_consent_status` (`not_requested` | `pending` | `verified` | `declined`) from backend responses and never reveals `recipient_real_name` unless authorized by backend. However, the recipient consent verification workflow and dedicated backend endpoints (e.g., email/token verification link or recipient opt-in confirmation endpoint) are not yet defined in this v1.0 contract and must be implemented and confirmed by Backend before live recipient consent verification can operate.
+
