@@ -17,9 +17,9 @@ Hướng dẫn thiết lập Supabase (Staging & Production tách biệt), chạ
 4. **Kiểm chứng RLS deny-all (P0):**
    ```bash
    curl -i "$SUPABASE_URL/rest/v1/wishes?select=*" \
-     -H "apikey: $SUPABASE_ANON_KEY" \
-     -H "Authorization: Bearer $SUPABASE_ANON_KEY"
+     -H "apikey: $SUPABASE_ANON_KEY"
    ```
+   *(Dùng `Publishable key` `sb_publishable_...` hoặc legacy `anon` key đều test được.)*  
    Kỳ vọng: bị từ chối quyền truy cập (`401`/`403` permission denied).
 
 ---
@@ -47,15 +47,21 @@ Hướng dẫn thiết lập Supabase (Staging & Production tách biệt), chạ
 
 ---
 
-## 3. Cấu hình Vercel Environment Variables
+## 3. Cấu hình Env Local & Vercel Environment Variables
 
-Điền theo `.env.example` (riêng biệt Staging và Production):
+- **Chạy local:** Copy `.env.example` thành `.env.local` (KHÔNG sửa/dán key thật vào `.env.example` vì file này được commit lên Git).
+- **Cách lấy 3 key trên Supabase Dashboard (giao diện 2026 mới):**
+  - `SUPABASE_URL`: **Settings → Integrations → Data API** (hoặc nút xanh **Connect** trên thanh trên cùng) → `https://<project-ref>.supabase.co`.
+  - `SUPABASE_ANON_KEY`: **Settings → API Keys → Publishable key** (`sb_publishable_...`, tên mới thay cho legacy `anon` key).
+  - `SUPABASE_SERVICE_ROLE_KEY`: **Settings → API Keys → Secret keys** (`sb_secret_...`, tên mới thay cho legacy `service_role` key). *(Bộ key cũ nằm ở nút **View legacy API keys** vẫn dùng được nếu cần.)*
+
+Điền theo `.env.example` (riêng biệt Staging và Production trên Vercel):
 
 | Biến | Staging | Production | Ghi chú |
 |---|---|---|---|
-| `SUPABASE_URL` | Project Staging | Project Prod | Server-only |
-| `SUPABASE_ANON_KEY` | Anon Staging | Anon Prod | Server-side `signInWithPassword` |
-| `SUPABASE_SERVICE_ROLE_KEY` | Service role Staging | Service role Prod | **KHÔNG dùng prefix `NEXT_PUBLIC_`** |
+| `SUPABASE_URL` | Project URL Staging | Project URL Prod | Lấy từ **Data API** / **Connect** |
+| `SUPABASE_ANON_KEY` | Publishable key Staging (`sb_publishable_...`) | Publishable key Prod | Dùng server-side cho `signInWithPassword` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Secret key Staging (`sb_secret_...`) | Secret key Prod | **KHÔNG dùng prefix `NEXT_PUBLIC_`** |
 | `COOKIE_SECRET` | `openssl rand -hex 32` | `openssl rand -hex 32` (khác staging) | HMAC visitor/reporter/IP hash |
 | `ADMIN_SESSION_SECRET` | `openssl rand -hex 32` | `openssl rand -hex 32` | Secret riêng |
 | `APP_ALLOWED_ORIGINS` | `https://<staging>` | `https://<prod>` | CSRF origin allowlist |
