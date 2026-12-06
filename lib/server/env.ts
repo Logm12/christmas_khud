@@ -1,6 +1,12 @@
 import "server-only";
 import { REVEAL_AT_ISO, type DonationConfig } from "@/shared/contracts";
 
+export interface CampaignEnv {
+  revealAtIso: string;
+  revealRecipientEnabled: boolean;
+  donation: DonationConfig;
+}
+
 export interface ServerEnv {
   nodeEnv: string;
   isProduction: boolean;
@@ -10,6 +16,9 @@ export interface ServerEnv {
   cookieSecret: string;
   adminSessionSecret: string;
   allowedOrigins: string[];
+  appBaseUrl: string;
+  resendApiKey: string | null;
+  emailFrom: string | null;
   revealAtIso: string;
   revealRecipientEnabled: boolean;
   donation: DonationConfig;
@@ -22,6 +31,8 @@ export interface ServerEnv {
     likesWindowSec: number;
     loginMax: number;
     loginWindowSec: number;
+    consentMax: number;
+    consentWindowSec: number;
   };
 }
 
@@ -78,43 +89,16 @@ export function normalizeSupabaseUrl(value: string | undefined): string {
   }
 }
 
-export function getServerEnv(): ServerEnv {
-  const nodeEnv = process.env.NODE_ENV ?? "development";
-  const isProduction = nodeEnv === "production";
-
+export function getCampaignEnv(): CampaignEnv {
   const revealAtRaw = process.env.REVEAL_AT_ISO?.trim() || REVEAL_AT_ISO;
   const parsedRevealMs = Date.parse(revealAtRaw);
   const revealAtIso = Number.isNaN(parsedRevealMs)
     ? REVEAL_AT_ISO
     : new Date(parsedRevealMs).toISOString();
 
-  const allowedOriginsRaw = process.env.APP_ALLOWED_ORIGINS ?? "";
-  const allowedOrigins = allowedOriginsRaw
-    .split(",")
-    .map((origin) => origin.trim().replace(/\/+$/, ""))
-    .filter(Boolean);
-
   const donationEnabled = parseBool(process.env.DONATION_ENABLED, false);
 
   return {
-    nodeEnv,
-    isProduction,
-    supabaseUrl: normalizeSupabaseUrl(process.env.SUPABASE_URL),
-    supabaseAnonKey: process.env.SUPABASE_ANON_KEY?.trim() ?? "",
-    supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? "",
-    cookieSecret: requireSecret(
-      "COOKIE_SECRET",
-      process.env.COOKIE_SECRET,
-      "dev-only-cookie-secret-do-not-use-in-prod-000001",
-      isProduction,
-    ),
-    adminSessionSecret: requireSecret(
-      "ADMIN_SESSION_SECRET",
-      process.env.ADMIN_SESSION_SECRET,
-      "dev-only-admin-secret-do-not-use-in-prod-000002",
-      isProduction,
-    ),
-    allowedOrigins,
     revealAtIso,
     revealRecipientEnabled: parseBool(
       process.env.REVEAL_RECIPIENT_ENABLED,
@@ -138,6 +122,52 @@ export function getServerEnv(): ServerEnv {
         ? normalizeOptionalEnv(process.env.DONATION_OFFICIAL_SOURCE_URL)
         : null,
     },
+  };
+}
+
+export function getServerEnv(): ServerEnv {
+  const nodeEnv = process.env.NODE_ENV ?? "development";
+  const isProduction = nodeEnv === "production";
+  const campaign = getCampaignEnv();
+
+  const allowedOriginsRaw = process.env.APP_ALLOWED_ORIGINS ?? "";
+  const allowedOrigins = allowedOriginsRaw
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+
+  const explicitBaseUrl = normalizeOptionalEnv(process.env.APP_BASE_URL);
+  const appBaseUrl = (
+    explicitBaseUrl ??
+    allowedOrigins[0] ??
+    "http://localhost:3000"
+  ).replace(/\/+$/, "");
+
+  return {
+    nodeEnv,
+    isProduction,
+    supabaseUrl: normalizeSupabaseUrl(process.env.SUPABASE_URL),
+    supabaseAnonKey: process.env.SUPABASE_ANON_KEY?.trim() ?? "",
+    supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? "",
+    cookieSecret: requireSecret(
+      "COOKIE_SECRET",
+      process.env.COOKIE_SECRET,
+      "dev-only-cookie-secret-do-not-use-in-prod-000001",
+      isProduction,
+    ),
+    adminSessionSecret: requireSecret(
+      "ADMIN_SESSION_SECRET",
+      process.env.ADMIN_SESSION_SECRET,
+      "dev-only-admin-secret-do-not-use-in-prod-000002",
+      isProduction,
+    ),
+    allowedOrigins,
+    appBaseUrl,
+    resendApiKey: normalizeOptionalEnv(process.env.RESEND_API_KEY),
+    emailFrom: normalizeOptionalEnv(process.env.EMAIL_FROM),
+    revealAtIso: campaign.revealAtIso,
+    revealRecipientEnabled: campaign.revealRecipientEnabled,
+    donation: campaign.donation,
     rateLimits: {
       wishesMax: parsePositiveInt(process.env.RATE_LIMIT_WISHES_MAX, 3),
       wishesWindowSec: parsePositiveInt(
@@ -158,6 +188,11 @@ export function getServerEnv(): ServerEnv {
       loginWindowSec: parsePositiveInt(
         process.env.RATE_LIMIT_LOGIN_WINDOW_SEC,
         900,
+      ),
+      consentMax: parsePositiveInt(process.env.RATE_LIMIT_CONSENT_MAX, 15),
+      consentWindowSec: parsePositiveInt(
+        process.env.RATE_LIMIT_CONSENT_WINDOW_SEC,
+        300,
       ),
     },
   };

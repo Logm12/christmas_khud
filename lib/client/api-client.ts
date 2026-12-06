@@ -1,6 +1,7 @@
 import {
   parseAdminReportListResponse,
   parseAdminReportModerationResponse,
+  parseAdminResendConsentResponse,
   parseAdminSessionResponse,
   parseAdminWishListResponse,
   parseAdminWishModerationResponse,
@@ -8,12 +9,15 @@ import {
   parseCreateReportResponse,
   parseCreateWishResponse,
   parseLikeWishResponse,
+  parseRecipientConsentLookupResponse,
+  parseRecipientConsentSubmitResponse,
   parseWishListResponse,
   type AdminLoginRequest,
   type AdminReportListQuery,
   type AdminReportListResponse,
   type AdminReportModerationRequest,
   type AdminReportModerationResponse,
+  type AdminResendConsentResponse,
   type AdminSessionResponse,
   type AdminWishListQuery,
   type AdminWishListResponse,
@@ -25,6 +29,9 @@ import {
   type CreateWishRequest,
   type CreateWishResponse,
   type LikeWishResponse,
+  type RecipientConsentLookupResponse,
+  type RecipientConsentSubmitRequest,
+  type RecipientConsentSubmitResponse,
   type WishId,
   type WishListQuery,
   type WishListResponse,
@@ -255,6 +262,46 @@ export function createApiClient(options: ApiClientOptions = {}) {
         reqOptions
       );
       return parseAdminReportModerationResponse(raw);
+    },
+
+    async adminResendConsent(
+      wishId: WishId,
+      reqOptions?: RequestOptions
+    ): Promise<AdminResendConsentResponse> {
+      const raw = await transport.request<unknown>(
+        "POST",
+        `/admin/wishes/${encodeURIComponent(wishId)}/resend-consent`,
+        undefined,
+        reqOptions
+      );
+      return parseAdminResendConsentResponse(raw);
+    },
+
+    async getRecipientConsent(
+      token: string,
+      reqOptions?: RequestOptions
+    ): Promise<RecipientConsentLookupResponse> {
+      const qs = buildQueryString({ token });
+      const raw = await transport.request<unknown>(
+        "GET",
+        `/consent${qs}`,
+        undefined,
+        reqOptions
+      );
+      return parseRecipientConsentLookupResponse(raw);
+    },
+
+    async submitRecipientConsent(
+      input: RecipientConsentSubmitRequest,
+      reqOptions?: RequestOptions
+    ): Promise<RecipientConsentSubmitResponse> {
+      const raw = await transport.request<unknown>(
+        "POST",
+        "/consent",
+        input,
+        reqOptions
+      );
+      return parseRecipientConsentSubmitResponse(raw);
     },
   } as const;
 }

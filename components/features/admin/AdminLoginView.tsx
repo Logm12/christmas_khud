@@ -39,7 +39,11 @@ export function AdminLoginView() {
       router.replace("/admin");
     } catch (err: unknown) {
       const apiErr = err instanceof ApiError ? err : ApiError.fromNetwork(err);
-      setError(getLocalizedApiErrorMessage(apiErr, locale));
+      if (apiErr.code === "UNAUTHENTICATED") {
+        setError(t.admin.invalidCredentialsError);
+      } else {
+        setError(getLocalizedApiErrorMessage(apiErr, locale));
+      }
     } finally {
       setSubmitting(false);
     }

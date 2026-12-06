@@ -16,9 +16,11 @@ import {
 import {
   decodeCursor,
   encodeCursor,
+  normalizeCursorTimestamp,
   toPublicWish,
   type PublicWishSourceRow,
 } from "@/lib/server/projection";
+import { extractClientIp } from "@/lib/server/visitor";
 
 afterEach(() => {
   setClockForTesting(null);
@@ -163,6 +165,21 @@ describe("cursor encoding, canonical hash, and CSRF origin", () => {
       id: "11111111-1111-4111-8111-111111111111",
     });
     expect(() => decodeCursor("bad-cursor")).toThrow();
+
+    // Normalizes +00:00 offset while keeping microsecond precision
+    expect(normalizeCursorTimestamp("2026-12-06T12:00:00.123456+00:00")).toBe(
+      "2026-12-06T12:00:00.123456Z",
+    );
+
+    // Rejects PostgREST filter-injection cursor strings (commas / non-ISO formats)
+    const rfcCursor = Buffer.from(
+      JSON.stringify({
+        ts: "Sun, 06 Dec 2026 12:00:00 GMT",
+        id: "11111111-1111-4111-8111-111111111111",
+      }),
+      "utf8",
+    ).toString("base64url");
+    expect(() => decodeCursor(rfcCursor)).toThrow();
   });
 
   it("hashes canonical payloads identically regardless of key order", () => {
@@ -189,6 +206,43 @@ describe("cursor encoding, canonical hash, and CSRF origin", () => {
         }),
       ),
     ).toThrow();
+
+    // Rejects spoofed x-forwarded-host header
+    expect(() =>
+      assertValidOrigin(
+        new Request("http://localhost:3000/api/wishes", {
+          method: "POST",
+          headers: {
+            origin: "https://spoofed.example.com",
+            "x-forwarded-host": "spoofed.example.com",
+            "x-forwarded-proto": "https",
+          },
+        }),
+      ),
+    ).toThrow();
+  });
+
+  it("prefers trusted platform IP headers over spoofable first x-forwarded-for", () => {
+    expect(
+      extractClientIp(
+        new Request("http://localhost:3000/api/wishes", {
+          headers: {
+            "x-forwarded-for": "1.2.3.4, 203.0.113.5",
+            "x-vercel-forwarded-for": "198.51.100.7",
+          },
+        }),
+      ),
+    ).toBe("198.51.100.7");
+
+    expect(
+      extractClientIp(
+        new Request("http://localhost:3000/api/wishes", {
+          headers: {
+            "x-forwarded-for": "1.2.3.4, 203.0.113.99",
+          },
+        }),
+      ),
+    ).toBe("203.0.113.99");
   });
 
   it("normalizes SUPABASE_URL stripping accidental /rest/v1/ suffix", () => {

@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import type { CampaignConfig } from "@/shared/contracts";
 import { getRevealStatus } from "@/lib/server/clock";
-import { getServerEnv } from "@/lib/server/env";
+import { getCampaignEnv } from "@/lib/server/env";
 import { handleRouteError, jsonNoStore } from "@/lib/server/errors";
 
 export async function GET(request: NextRequest) {
@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
     // Accessing request headers guarantees Next.js 16 Cache Components never prerenders this route.
     void request.headers.get("accept");
 
-    const env = getServerEnv();
+    const env = getCampaignEnv();
     const { now, revealAt, revealed } = getRevealStatus();
 
     const payload: CampaignConfig = {

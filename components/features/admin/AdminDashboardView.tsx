@@ -161,6 +161,7 @@ export function AdminDashboardView() {
                     wish={wish}
                     busy={mod.busyWishId === wish.id}
                     onApprove={(id) => void mod.moderateWish(id, "approve")}
+                    onResendConsent={(id) => void mod.resendConsent(id)}
                     onRequestDestructive={(wishId, action) =>
                       setConfirmAction({ kind: "wish", wishId, action })
                     }

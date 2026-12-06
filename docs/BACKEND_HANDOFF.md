@@ -87,9 +87,9 @@ Toàn bộ phần Backend đã được triển khai trên nền baseline **Next
 Vì hạ tầng chính thức (GitHub org/repo owner, Supabase & Vercel Staging/Production) thuộc quản lý của Lead, còn 4 đầu mục sau cần Lead xác nhận hoặc cùng phối hợp triển khai:
 
 1. **Luồng xác minh `recipient_consent_status` (`pending` → `verified` / `declined`):**
-   - Hiện DB & API đã sẵn sàng lưu `recipient_email` (ẩn tuyệt đối) và chỉ reveal `recipient_real_name` khi `recipient_consent_status === 'verified'`.
-   - **Chưa tích hợp gửi email thật** (Resend / SMTP) hay trang bấm đồng ý cho người nhận do chưa chốt dịch vụ email & domain gửi mail.
-   - *Cần Lead chốt:* Có cần BE bổ sung luồng gửi email xác nhận + trang verify token trước ngày 24/12, hay dùng xác nhận thủ công / tạm ẩn `recipient_real_name`?
+   - Đã hoàn tất trên nhánh `integration`: bổ sung migration `004_recipient_consent_and_report_rpc.sql` (`recipient_consent_tokens` + `rpc_respond_recipient_consent`), `lib/server/email.ts` (Resend API), `GET`/`POST /api/consent`, `POST /api/admin/wishes/[id]/resend-consent`, và trang công khai `/consent`.
+   - Khi admin duyệt bài có `recipient_email`, hệ thống tự tạo token 30 ngày và gửi liên kết xác nhận; dù người nhận đồng ý sớm, tên thật vẫn **chỉ** hiển thị từ mốc Giáng sinh `2026-12-24 00:00 ICT`.
+   - *Cần Lead cấu hình trước Go-Live:* Điền `APP_BASE_URL`, `RESEND_API_KEY`, và `EMAIL_FROM` trên Vercel (nếu bỏ trống, hệ thống skip gửi mail an toàn mà không làm lỗi thao tác duyệt).
 2. **Bộ từ khóa cấm chính thức (`lib/server/blocked-keywords.ts`):**
    - Hiện đang sử dụng danh sách khởi điểm tiếng Việt/Anh + regex chặn SĐT/email trong nội dung công khai. Lead có thể gửi danh sách chính thức để BE cập nhật thêm nếu cần.
 3. **Thiết lập Staging & Production (Supabase + Vercel) & Load Smoke Test:**

@@ -304,7 +304,7 @@ test.describe("BATCH-02 E2E (TIP-04 to TIP-07)", () => {
     await page.locator('input[name="password"]').fill("wrong");
     await page.getByRole("button", { name: "Đăng nhập" }).click();
     await expect(
-      page.getByText(/Phiên đăng nhập đã hết hạn|session has expired/i)
+      page.getByText(/Tên đăng nhập hoặc mật khẩu không đúng|Invalid username or password/i)
     ).toBeVisible();
 
     // Valid mock credentials
@@ -363,5 +363,38 @@ test.describe("BATCH-02 E2E (TIP-04 to TIP-07)", () => {
       path: path.join(SCREENSHOT_DIR, "wall-dark-360.png"),
       fullPage: true,
     });
+  });
+
+  test("recipient consent verification page supports confirm and invalid token states", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1024 });
+
+    // Missing token shows clear invalid link state
+    await page.goto("/consent", { waitUntil: "networkidle" });
+    await expect(
+      page.getByRole("heading", { name: "Liên kết xác nhận không hợp lệ" })
+    ).toBeVisible();
+
+    // Valid pending mock token displays nicknames & Christmas reveal note (no real names)
+    await page.goto("/consent?token=mock-pending-token", {
+      waitUntil: "networkidle",
+    });
+    await expect(
+      page.getByRole("heading", {
+        name: "Xác nhận hiển thị tên người nhận",
+      })
+    ).toBeVisible();
+    await expect(page.getByText("Sao Đêm")).toBeVisible();
+    await expect(page.getByText("Lê Bảo Ngọc")).toHaveCount(0);
+    await expect(page.getByText(/00:00 ngày 24\/12\/2026/)).toBeVisible();
+
+    // Confirming consent records verification without revealing before Christmas
+    await page
+      .getByRole("button", { name: "Đồng ý hiển thị tên vào Giáng sinh" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Đã ghi nhận sự đồng ý của bạn" })
+    ).toBeVisible();
   });
 });

@@ -181,6 +181,37 @@ export function useAdminModeration(enabled: boolean) {
     [busyWishId, fetchCurrent, handleApiError, t.admin.actionSuccess, toast]
   );
 
+  const resendConsent = useCallback(
+    async (wishId: WishId) => {
+      if (busyWishId) return;
+      setBusyWishId(wishId);
+      try {
+        const res = await apiClient.adminResendConsent(wishId);
+        toast({
+          message: res.skipped
+            ? t.admin.resendConsentSkipped
+            : t.admin.resendConsentSuccess,
+          variant: res.skipped ? "info" : "success",
+        });
+      } catch (err: unknown) {
+        const apiErr = handleApiError(err, true);
+        if (apiErr.code === "CONFLICT") {
+          await fetchCurrent();
+        }
+      } finally {
+        setBusyWishId(null);
+      }
+    },
+    [
+      busyWishId,
+      fetchCurrent,
+      handleApiError,
+      t.admin.resendConsentSkipped,
+      t.admin.resendConsentSuccess,
+      toast,
+    ]
+  );
+
   return {
     tab,
     setTab,
@@ -197,5 +228,6 @@ export function useAdminModeration(enabled: boolean) {
     loadMore,
     moderateWish,
     moderateReports,
+    resendConsent,
   };
 }

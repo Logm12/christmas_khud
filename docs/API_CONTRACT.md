@@ -165,9 +165,17 @@ Headers: `Idempotency-Key: <uuid>`
 - `PATCH /api/admin/wishes/{id}` — Body: `{ "action": "approve" | "reject" | "hide" | "delete" }` -> `200 { "id": "...", "status": "..." }` (`409 CONFLICT` on invalid transition)
 - `GET /api/admin/reports?cursor=...&limit=20` -> `200 { "items": AdminReportGroup[], "next_cursor": string | null }`
 - `PATCH /api/admin/reports/{wishId}` — Body: `{ "action": "retain" | "hide" | "delete" }` -> `200 { "wish_id": "...", "status": "...", "resolved_count": 1 }`
+- `POST /api/admin/wishes/{id}/resend-consent` -> `200 { "sent": boolean, "skipped"?: boolean }` (only eligible when `status === "approved"`, `has_recipient_email === true`, and `recipient_consent_status === "pending"`)
 
 ---
 
-## 5. Pending Backend Dependencies
-- **Independent Recipient Consent Verification**: The frontend reads and displays `recipient_consent_status` (`not_requested` | `pending` | `verified` | `declined`) from backend responses and never reveals `recipient_real_name` unless authorized by backend. However, the recipient consent verification workflow and dedicated backend endpoints (e.g., email/token verification link or recipient opt-in confirmation endpoint) are not yet defined in this v1.0 contract and must be implemented and confirmed by Backend before live recipient consent verification can operate.
+## 5. Independent Recipient Consent Verification (`/api/consent`)
+
+- `GET /api/consent?token=<64-hex>` (read-only preview, rate-limited, safe against email prefetchers)
+  - Returns `200`: `{ "status": "pending" | "verified" | "declined" | "expired", "wish_title": "...", "sender_nickname": "...", "recipient_nickname": "...", "reveal_at": "2026-12-23T17:00:00.000Z", "revealed": boolean }`
+  - Returns `404 NOT_FOUND` if missing, malformed, or deleted. Never exposes `sender_real_name`, `recipient_real_name`, or `recipient_email`.
+- `POST /api/consent` — Body: `{ "token": "<64-hex>", "decision": "verify" | "decline" }`
+  - Returns `200`: `{ "status": "verified" | "declined", "reveal_at": "...", "revealed": boolean }`
+  - Returns `409 CONFLICT` if expired or already used/decided, `404 NOT_FOUND` if unknown/deleted.
+  - **Reveal Invariant**: Confirming (`"verified"`) only grants consent for future reveal; real names remain hidden until `REVEAL_AT_ISO` (`2026-12-24 00:00 ICT`).
 

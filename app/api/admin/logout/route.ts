@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import {
-  ADMIN_COOKIE_NAME,
   clearAdminSessionCookie,
+  readAdminSessionCookie,
 } from "@/lib/server/auth";
 import { assertValidOrigin } from "@/lib/server/csrf";
 import { handleRouteError, noContentNoStore } from "@/lib/server/errors";
@@ -11,10 +11,10 @@ export async function POST(request: NextRequest) {
   try {
     assertValidOrigin(request);
 
-    const accessToken = request.cookies.get(ADMIN_COOKIE_NAME)?.value?.trim();
-    if (accessToken) {
+    const session = readAdminSessionCookie(request);
+    if (session?.accessToken) {
       const store = getBackendStore();
-      const verified = await store.verifyAdminAccessToken(accessToken);
+      const verified = await store.verifyAdminAccessToken(session.accessToken);
       if (verified.valid && verified.authUserId) {
         await store.writeAuditLog({
           actorId: verified.authUserId,
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
           targetType: "session",
         });
       }
-      await store.signOutAdminToken(accessToken);
+      await store.signOutAdminToken(session.accessToken, session.refreshToken);
     }
 
     const response = noContentNoStore();

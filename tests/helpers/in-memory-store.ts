@@ -7,6 +7,7 @@ import {
   type AdminReportModerationAction,
   type AdminWishItem,
   type AdminWishModerationAction,
+  type RecipientConsentLookupStatus,
   type RecipientConsentStatus,
   type ReportReason,
   type WishStatus,
@@ -26,7 +27,10 @@ import type {
   LikeMutationResult,
   ModerateWishResult,
   RateLimitResult,
+  RecipientConsentLookupResult,
+  RecipientConsentRespondResult,
   ResolveReportsResult,
+  WishConsentEmailTarget,
 } from "@/lib/server/store/types";
 
 export interface WishRow {
@@ -80,13 +84,25 @@ export interface AuditLogRow {
   created_at: string;
 }
 
+export interface ConsentTokenRow {
+  id: string;
+  wish_id: string;
+  token_hash: string;
+  expires_at: string;
+  used_at: string | null;
+  decision: "verified" | "declined" | null;
+  created_at: string;
+}
+
 export class InMemoryBackendStore implements BackendStore {
   public wishes = new Map<string, WishRow>();
   public likes = new Set<string>();
   public reports = new Map<string, ReportRow>();
+  public consentTokens = new Map<string, ConsentTokenRow>();
   public allowlist: AdminAllowlistRecord[] = [];
   public authUsers: AuthUserRecord[] = [];
   public activeTokens = new Map<string, { authUserId: string; email: string }>();
+  public refreshTokens = new Map<string, { authUserId: string; email: string }>();
   public auditLogs: AuditLogRow[] = [];
   public rateLimits = new Map<string, { count: number; expiresAtMs: number }>();
   private tickMs = 0;
@@ -367,13 +383,19 @@ export class InMemoryBackendStore implements BackendStore {
     );
     if (!user) return { ok: false };
     const accessToken = `test-jwt-${randomUUID()}`;
+    const refreshToken = `test-refresh-${randomUUID()}`;
     this.activeTokens.set(accessToken, {
+      authUserId: user.id,
+      email: user.email,
+    });
+    this.refreshTokens.set(refreshToken, {
       authUserId: user.id,
       email: user.email,
     });
     return {
       ok: true,
       accessToken,
+      refreshToken,
       authUserId: user.id,
       email: user.email,
     };
@@ -387,8 +409,33 @@ export class InMemoryBackendStore implements BackendStore {
     return { valid: true, authUserId: found.authUserId, email: found.email };
   }
 
-  async signOutAdminToken(accessToken: string): Promise<void> {
+  async refreshAdminSession(
+    refreshToken: string,
+  ): Promise<AdminAuthSignInResult> {
+    const found = this.refreshTokens.get(refreshToken);
+    if (!found) return { ok: false };
+    const nextAccess = `test-jwt-${randomUUID()}`;
+    const nextRefresh = `test-refresh-${randomUUID()}`;
+    this.refreshTokens.delete(refreshToken);
+    this.activeTokens.set(nextAccess, found);
+    this.refreshTokens.set(nextRefresh, found);
+    return {
+      ok: true,
+      accessToken: nextAccess,
+      refreshToken: nextRefresh,
+      authUserId: found.authUserId,
+      email: found.email,
+    };
+  }
+
+  async signOutAdminToken(
+    accessToken: string,
+    refreshToken?: string | null,
+  ): Promise<void> {
     this.activeTokens.delete(accessToken);
+    if (refreshToken) {
+      this.refreshTokens.delete(refreshToken);
+    }
   }
 
   private toAdminWishItem(w: WishRow): AdminWishItem {
@@ -515,6 +562,145 @@ export class InMemoryBackendStore implements BackendStore {
     return { result_code: "OK", new_status: next };
   }
 
+  async getWishConsentEmailTarget(
+    wishId: string,
+  ): Promise<WishConsentEmailTarget | null> {
+    const w = this.wishes.get(wishId);
+    if (!w) return null;
+    return {
+      id: w.id,
+      title: w.title,
+      sender_nickname: w.sender_nickname,
+      recipient_nickname: w.recipient_nickname,
+      recipient_email: w.recipient_email,
+      status: w.status,
+      recipient_consent_status: w.recipient_consent_status,
+    };
+  }
+
+  async createRecipientConsentToken(params: {
+    wishId: string;
+    tokenHash: string;
+    expiresAt: string;
+  }): Promise<void> {
+    this.consentTokens.set(params.tokenHash, {
+      id: randomUUID(),
+      wish_id: params.wishId,
+      token_hash: params.tokenHash,
+      expires_at: params.expiresAt,
+      used_at: null,
+      decision: null,
+      created_at: this.nextIsoTimestamp(),
+    });
+  }
+
+  async lookupRecipientConsentToken(
+    tokenHash: string,
+  ): Promise<RecipientConsentLookupResult> {
+    const tok = this.consentTokens.get(tokenHash);
+    if (!tok) return { found: false };
+    const wish = this.wishes.get(tok.wish_id);
+    if (!wish || wish.status === "deleted") return { found: false };
+
+    let status: RecipientConsentLookupStatus;
+    if (
+      wish.recipient_consent_status === "verified" ||
+      wish.recipient_consent_status === "declined"
+    ) {
+      status = wish.recipient_consent_status;
+    } else if (tok.used_at || Date.parse(tok.expires_at) < Date.now()) {
+      status = "expired";
+    } else if (wish.recipient_consent_status === "pending") {
+      status = "pending";
+    } else {
+      status = "expired";
+    }
+
+    return {
+      found: true,
+      status,
+      wish_title: wish.title,
+      sender_nickname: wish.sender_nickname,
+      recipient_nickname: wish.recipient_nickname,
+    };
+  }
+
+  async respondRecipientConsent(params: {
+    tokenHash: string;
+    decision: "verified" | "declined";
+  }): Promise<RecipientConsentRespondResult> {
+    const tok = this.consentTokens.get(params.tokenHash);
+    if (!tok) {
+      return {
+        result_code: "NOT_FOUND",
+        consent_status: null,
+        wish_id: null,
+      };
+    }
+
+    const wish = this.wishes.get(tok.wish_id);
+    if (!wish || wish.status === "deleted") {
+      return {
+        result_code: "NOT_FOUND",
+        consent_status: null,
+        wish_id: null,
+      };
+    }
+
+    if (tok.used_at) {
+      return {
+        result_code: "ALREADY_USED",
+        consent_status: wish.recipient_consent_status,
+        wish_id: wish.id,
+      };
+    }
+
+    if (Date.parse(tok.expires_at) < Date.now()) {
+      return {
+        result_code: "EXPIRED",
+        consent_status: wish.recipient_consent_status,
+        wish_id: wish.id,
+      };
+    }
+
+    if (wish.recipient_consent_status !== "pending") {
+      tok.used_at = this.nextIsoTimestamp();
+      return {
+        result_code: "ALREADY_DECIDED",
+        consent_status: wish.recipient_consent_status,
+        wish_id: wish.id,
+      };
+    }
+
+    const now = this.nextIsoTimestamp();
+    const fromStatus = wish.recipient_consent_status;
+    wish.recipient_consent_status = params.decision;
+    wish.updated_at = now;
+
+    for (const candidate of this.consentTokens.values()) {
+      if (candidate.wish_id === wish.id && !candidate.used_at) {
+        candidate.used_at = now;
+        if (candidate.token_hash === params.tokenHash) {
+          candidate.decision = params.decision;
+        }
+      }
+    }
+
+    await this.writeAuditLog({
+      actorId: "recipient_email_token",
+      action: `recipient_consent.${params.decision}`,
+      targetType: "wish",
+      targetId: wish.id,
+      metadata: { from_status: fromStatus, to_status: params.decision },
+    });
+
+    return {
+      result_code: "OK",
+      consent_status: params.decision,
+      wish_id: wish.id,
+    };
+  }
+
   async listOpenReportedWishes(params: {
     limit: number;
     cursor?: KeysetCursor;
@@ -528,7 +714,7 @@ export class InMemoryBackendStore implements BackendStore {
     }
 
     let entries = Array.from(grouped.entries()).map(([wishId, reps]) => {
-      reps.sort((a, b) => b.created_at.localeCompare(a.created_at));
+      reps.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
       return {
         wishId,
         latestReportedAt: reps[0]!.created_at,
@@ -537,19 +723,19 @@ export class InMemoryBackendStore implements BackendStore {
     });
 
     entries.sort((a, b) => {
-      if (b.latestReportedAt !== a.latestReportedAt) {
-        return b.latestReportedAt.localeCompare(a.latestReportedAt);
-      }
+      const diff =
+        Date.parse(b.latestReportedAt) - Date.parse(a.latestReportedAt);
+      if (diff !== 0) return diff;
       return b.wishId.localeCompare(a.wishId);
     });
 
     if (params.cursor) {
-      const { ts, id } = params.cursor;
-      entries = entries.filter(
-        (e) =>
-          e.latestReportedAt < ts ||
-          (e.latestReportedAt === ts && e.wishId < id),
-      );
+      const cursorMs = Date.parse(params.cursor.ts);
+      const { id } = params.cursor;
+      entries = entries.filter((e) => {
+        const entryMs = Date.parse(e.latestReportedAt);
+        return entryMs < cursorMs || (entryMs === cursorMs && e.wishId < id);
+      });
     }
 
     const hasMore = entries.length > params.limit;

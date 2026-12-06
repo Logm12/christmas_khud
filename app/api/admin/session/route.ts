@@ -1,7 +1,15 @@
 import type { NextRequest } from "next/server";
 import type { AdminSessionResponse } from "@/shared/contracts";
-import { requireAdmin } from "@/lib/server/auth";
-import { handleRouteError, jsonNoStore } from "@/lib/server/errors";
+import {
+  applyRefreshedAdminCookie,
+  clearAdminSessionCookie,
+  requireAdmin,
+} from "@/lib/server/auth";
+import {
+  handleRouteError,
+  jsonNoStore,
+  ServerApiError,
+} from "@/lib/server/errors";
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,8 +20,13 @@ export async function GET(request: NextRequest) {
       username: admin.allowlist.username,
     };
 
-    return jsonNoStore(payload, { status: 200 });
+    const response = jsonNoStore(payload, { status: 200 });
+    return applyRefreshedAdminCookie(response, admin);
   } catch (error) {
-    return handleRouteError(error);
+    const response = handleRouteError(error);
+    if (error instanceof ServerApiError && error.status === 401) {
+      return clearAdminSessionCookie(response);
+    }
+    return response;
   }
 }

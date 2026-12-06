@@ -4,6 +4,7 @@ import type {
   AdminReportModerationAction,
   AdminWishItem,
   AdminWishModerationAction,
+  RecipientConsentLookupStatus,
   RecipientConsentStatus,
   ReportReason,
   WishStatus,
@@ -60,6 +61,7 @@ export interface RateLimitResult {
 export interface AdminAuthSignInResult {
   ok: boolean;
   accessToken?: string;
+  refreshToken?: string | null;
   authUserId?: string;
   email?: string;
 }
@@ -68,6 +70,36 @@ export interface AdminAuthVerifyResult {
   valid: boolean;
   authUserId?: string;
   email?: string;
+}
+
+export interface WishConsentEmailTarget {
+  id: string;
+  title: string;
+  sender_nickname: string;
+  recipient_nickname: string;
+  recipient_email: string | null;
+  status: WishStatus;
+  recipient_consent_status: RecipientConsentStatus;
+}
+
+export interface RecipientConsentLookupResult {
+  found: boolean;
+  status?: RecipientConsentLookupStatus;
+  wish_title?: string;
+  sender_nickname?: string;
+  recipient_nickname?: string;
+}
+
+export interface RecipientConsentRespondResult {
+  result_code:
+    | "OK"
+    | "NOT_FOUND"
+    | "EXPIRED"
+    | "ALREADY_USED"
+    | "ALREADY_DECIDED"
+    | "INVALID_DECISION";
+  consent_status: RecipientConsentStatus | null;
+  wish_id: string | null;
 }
 
 export interface BackendStore {
@@ -123,7 +155,11 @@ export interface BackendStore {
     password: string,
   ): Promise<AdminAuthSignInResult>;
   verifyAdminAccessToken(accessToken: string): Promise<AdminAuthVerifyResult>;
-  signOutAdminToken(accessToken: string): Promise<void>;
+  refreshAdminSession(refreshToken: string): Promise<AdminAuthSignInResult>;
+  signOutAdminToken(
+    accessToken: string,
+    refreshToken?: string | null,
+  ): Promise<void>;
 
   listAdminWishes(params: {
     status: WishStatus;
@@ -139,6 +175,22 @@ export interface BackendStore {
     action: AdminWishModerationAction;
     actorId: string;
   }): Promise<ModerateWishResult>;
+
+  getWishConsentEmailTarget(
+    wishId: string,
+  ): Promise<WishConsentEmailTarget | null>;
+  createRecipientConsentToken(params: {
+    wishId: string;
+    tokenHash: string;
+    expiresAt: string;
+  }): Promise<void>;
+  lookupRecipientConsentToken(
+    tokenHash: string,
+  ): Promise<RecipientConsentLookupResult>;
+  respondRecipientConsent(params: {
+    tokenHash: string;
+    decision: "verified" | "declined";
+  }): Promise<RecipientConsentRespondResult>;
 
   listOpenReportedWishes(params: {
     limit: number;

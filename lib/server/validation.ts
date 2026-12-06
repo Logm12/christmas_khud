@@ -178,3 +178,17 @@ export const adminWishesQuerySchema = paginationQuerySchema.extend({
     })
     .default("pending"),
 });
+
+export const consentTokenSchema = z
+  .string({ error: "Thiếu mã xác nhận." })
+  .trim()
+  .regex(/^[a-f0-9]{64}$/i, "Liên kết xác nhận không hợp lệ hoặc đã hỏng.");
+
+export const consentSubmitBodySchema = z
+  .object({
+    token: consentTokenSchema,
+    decision: z.enum(["verify", "decline"], {
+      error: "Lựa chọn xác nhận không hợp lệ.",
+    }),
+  })
+  .strict();

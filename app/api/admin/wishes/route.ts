@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import type { AdminWishListResponse } from "@/shared/contracts";
-import { requireAdmin } from "@/lib/server/auth";
+import { applyRefreshedAdminCookie, requireAdmin } from "@/lib/server/auth";
 import {
   handleRouteError,
   jsonNoStore,
@@ -12,7 +12,7 @@ import { adminWishesQuerySchema } from "@/lib/server/validation";
 
 export async function GET(request: NextRequest) {
   try {
-    await requireAdmin(request);
+    const admin = await requireAdmin(request);
 
     const searchParams = request.nextUrl.searchParams;
     const parsedQuery = adminWishesQuerySchema.safeParse({
@@ -41,7 +41,8 @@ export async function GET(request: NextRequest) {
       next_cursor: nextCursor,
     };
 
-    return jsonNoStore(payload, { status: 200 });
+    const response = jsonNoStore(payload, { status: 200 });
+    return applyRefreshedAdminCookie(response, admin);
   } catch (error) {
     return handleRouteError(error);
   }

@@ -110,9 +110,26 @@ export async function parseJsonBody(request: Request): Promise<unknown> {
   }
 }
 
+function isNextInternalBailout(err: unknown): boolean {
+  if (typeof err !== "object" || err === null || !("digest" in err)) {
+    return false;
+  }
+  const digest = (err as { digest?: unknown }).digest;
+  if (typeof digest !== "string") return false;
+  return (
+    digest.startsWith("NEXT_") ||
+    digest === "DYNAMIC_SERVER_USAGE" ||
+    digest === "HANGING_PROMISE_REJECTION"
+  );
+}
+
 export function handleRouteError(
   err: unknown,
 ): NextResponse<ApiErrorEnvelope> {
+  if (isNextInternalBailout(err)) {
+    throw err;
+  }
+
   if (err instanceof ServerApiError) {
     return errorResponse(err);
   }

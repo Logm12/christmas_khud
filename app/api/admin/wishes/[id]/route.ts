@@ -3,7 +3,8 @@ import {
   toWishId,
   type AdminWishModerationResponse,
 } from "@/shared/contracts";
-import { requireAdmin } from "@/lib/server/auth";
+import { applyRefreshedAdminCookie, requireAdmin } from "@/lib/server/auth";
+import { issueAndSendRecipientConsent } from "@/lib/server/consent";
 import { assertValidOrigin } from "@/lib/server/csrf";
 import {
   handleRouteError,
@@ -63,12 +64,17 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       });
     }
 
+    if (parsedBody.data.action === "approve") {
+      await issueAndSendRecipientConsent(parsedId.data);
+    }
+
     const payload: AdminWishModerationResponse = {
       id: toWishId(parsedId.data),
       status: result.new_status,
     };
 
-    return jsonNoStore(payload, { status: 200 });
+    const response = jsonNoStore(payload, { status: 200 });
+    return applyRefreshedAdminCookie(response, admin);
   } catch (error) {
     return handleRouteError(error);
   }

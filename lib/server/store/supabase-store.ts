@@ -8,6 +8,7 @@ import {
   type AdminReportModerationAction,
   type AdminWishItem,
   type AdminWishModerationAction,
+  type RecipientConsentLookupStatus,
   type RecipientConsentStatus,
   type ReportReason,
   type WishStatus,
@@ -15,6 +16,7 @@ import {
 import { getServerEnv } from "../env";
 import {
   encodeCursor,
+  normalizeCursorTimestamp,
   type KeysetCursor,
   type PublicWishSourceRow,
 } from "../projection";
@@ -28,7 +30,10 @@ import type {
   LikeMutationResult,
   ModerateWishResult,
   RateLimitResult,
+  RecipientConsentLookupResult,
+  RecipientConsentRespondResult,
   ResolveReportsResult,
+  WishConsentEmailTarget,
 } from "./types";
 
 function escapeLikeLiteral(value: string): string {
@@ -176,8 +181,9 @@ export class SupabaseBackendStore implements BackendStore {
       .limit(params.limit + 1);
 
     if (params.cursor) {
+      const ts = normalizeCursorTimestamp(params.cursor.ts);
       query = query.or(
-        `published_at.lt.${params.cursor.ts},and(published_at.eq.${params.cursor.ts},id.lt.${params.cursor.id})`,
+        `published_at.lt."${ts}",and(published_at.eq."${ts}",id.lt."${params.cursor.id}")`,
       );
     }
 
@@ -427,6 +433,7 @@ export class SupabaseBackendStore implements BackendStore {
     return {
       ok: true,
       accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token ?? null,
       authUserId: data.user.id,
       email: data.user.email ?? email,
     };
@@ -447,10 +454,33 @@ export class SupabaseBackendStore implements BackendStore {
     };
   }
 
+  async refreshAdminSession(
+    refreshToken: string,
+  ): Promise<AdminAuthSignInResult> {
+    try {
+      const authClient = this.createEphemeralAuthClient();
+      const { data, error } = await authClient.auth.refreshSession({
+        refresh_token: refreshToken,
+      });
+      if (error || !data.session || !data.user) {
+        return { ok: false };
+      }
+      return {
+        ok: true,
+        accessToken: data.session.access_token,
+        refreshToken: data.session.refresh_token ?? refreshToken,
+        authUserId: data.user.id,
+        email: data.user.email ?? undefined,
+      };
+    } catch {
+      return { ok: false };
+    }
+  }
+
   async signOutAdminToken(accessToken: string): Promise<void> {
     try {
       const db = this.getServiceClient();
-      await db.auth.admin.signOut(accessToken);
+      await db.auth.admin.signOut(accessToken, "local");
     } catch {
       // Best-effort revocation; cookie clearing still terminates client session
     }
@@ -475,8 +505,9 @@ export class SupabaseBackendStore implements BackendStore {
       .limit(params.limit + 1);
 
     if (params.cursor) {
+      const ts = normalizeCursorTimestamp(params.cursor.ts);
       query = query.or(
-        `created_at.lt.${params.cursor.ts},and(created_at.eq.${params.cursor.ts},id.lt.${params.cursor.id})`,
+        `created_at.lt."${ts}",and(created_at.eq."${ts}",id.lt."${params.cursor.id}")`,
       );
     }
 
@@ -553,32 +584,173 @@ export class SupabaseBackendStore implements BackendStore {
     };
   }
 
+  async getWishConsentEmailTarget(
+    wishId: string,
+  ): Promise<WishConsentEmailTarget | null> {
+    const db = this.getServiceClient();
+    const { data, error } = await db
+      .from("wishes")
+      .select(
+        "id, title, sender_nickname, recipient_nickname, recipient_email, status, recipient_consent_status",
+      )
+      .eq("id", wishId)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data) return null;
+
+    return {
+      id: data.id as string,
+      title: data.title as string,
+      sender_nickname: data.sender_nickname as string,
+      recipient_nickname: data.recipient_nickname as string,
+      recipient_email: (data.recipient_email as string | null) ?? null,
+      status: data.status as WishStatus,
+      recipient_consent_status:
+        data.recipient_consent_status as RecipientConsentStatus,
+    };
+  }
+
+  async createRecipientConsentToken(params: {
+    wishId: string;
+    tokenHash: string;
+    expiresAt: string;
+  }): Promise<void> {
+    const db = this.getServiceClient();
+    const { error } = await db.from("recipient_consent_tokens").insert({
+      wish_id: params.wishId,
+      token_hash: params.tokenHash,
+      expires_at: params.expiresAt,
+    });
+    if (error) throw error;
+  }
+
+  async lookupRecipientConsentToken(
+    tokenHash: string,
+  ): Promise<RecipientConsentLookupResult> {
+    const db = this.getServiceClient();
+    const { data: tok, error: tokErr } = await db
+      .from("recipient_consent_tokens")
+      .select("wish_id, expires_at, used_at")
+      .eq("token_hash", tokenHash)
+      .maybeSingle();
+
+    if (tokErr) throw tokErr;
+    if (!tok) return { found: false };
+
+    const { data: wish, error: wishErr } = await db
+      .from("wishes")
+      .select(
+        "title, sender_nickname, recipient_nickname, status, recipient_consent_status",
+      )
+      .eq("id", tok.wish_id)
+      .maybeSingle();
+
+    if (wishErr) throw wishErr;
+    if (!wish || wish.status === "deleted") {
+      return { found: false };
+    }
+
+    const consentStatus =
+      wish.recipient_consent_status as RecipientConsentStatus;
+    let status: RecipientConsentLookupStatus;
+    if (consentStatus === "verified" || consentStatus === "declined") {
+      status = consentStatus;
+    } else if (tok.used_at) {
+      status = "expired";
+    } else if (Date.parse(tok.expires_at as string) < Date.now()) {
+      status = "expired";
+    } else if (consentStatus === "pending") {
+      status = "pending";
+    } else {
+      status = "expired";
+    }
+
+    return {
+      found: true,
+      status,
+      wish_title: wish.title as string,
+      sender_nickname: wish.sender_nickname as string,
+      recipient_nickname: wish.recipient_nickname as string,
+    };
+  }
+
+  async respondRecipientConsent(params: {
+    tokenHash: string;
+    decision: "verified" | "declined";
+  }): Promise<RecipientConsentRespondResult> {
+    const db = this.getServiceClient();
+    const { data, error } = await db.rpc("rpc_respond_recipient_consent", {
+      p_token_hash: params.tokenHash,
+      p_decision: params.decision,
+    });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    return {
+      result_code: (row?.result_code ??
+        "NOT_FOUND") as RecipientConsentRespondResult["result_code"],
+      consent_status:
+        (row?.consent_status as RecipientConsentStatus | null) ?? null,
+      wish_id: (row?.wish_id as string | null) ?? null,
+    };
+  }
+
   async listOpenReportedWishes(params: {
     limit: number;
     cursor?: KeysetCursor;
   }): Promise<{ items: AdminReportGroup[]; nextCursor: string | null }> {
     const db = this.getServiceClient();
 
-    // NEVER select reporter_hash
-    const { data: openReports, error: repErr } = await db
-      .from("reports")
-      .select("id, wish_id, reason, details, status, created_at, resolved_at")
-      .eq("status", "open")
-      .order("created_at", { ascending: false });
+    const { data: pageGroupRows, error: rpcErr } = await db.rpc(
+      "rpc_list_open_reported_wishes",
+      {
+        p_limit: params.limit + 1,
+        p_cursor_ts: params.cursor
+          ? normalizeCursorTimestamp(params.cursor.ts)
+          : null,
+        p_cursor_wish_id: params.cursor?.id ?? null,
+      },
+    );
 
-    if (repErr) throw repErr;
-    if (!openReports || openReports.length === 0) {
+    if (rpcErr) throw rpcErr;
+
+    const rawGroups = (pageGroupRows ?? []) as Array<{
+      wish_id: string;
+      latest_reported_at: string;
+      open_report_count: number;
+    }>;
+    if (rawGroups.length === 0) {
       return { items: [], nextCursor: null };
     }
 
-    const grouped = new Map<
-      string,
-      { latestReportedAt: string; reports: AdminReportItem[] }
-    >();
+    const hasMore = rawGroups.length > params.limit;
+    const pageEntries = hasMore ? rawGroups.slice(0, params.limit) : rawGroups;
+    const pageWishIds = pageEntries.map((entry) => entry.wish_id);
 
-    for (const rep of openReports) {
+    // Fetch open reports & wishes strictly for this page's bounded wish IDs (NEVER select reporter_hash)
+    const [reportsRes, wishesRes] = await Promise.all([
+      db
+        .from("reports")
+        .select("id, wish_id, reason, details, status, created_at, resolved_at")
+        .eq("status", "open")
+        .in("wish_id", pageWishIds)
+        .order("created_at", { ascending: false }),
+      db
+        .from("wishes")
+        .select(
+          "id, title, message, sender_nickname, sender_real_name, recipient_nickname, recipient_real_name, has_recipient_email, sender_consent_reveal, recipient_consent_status, status, like_count, created_at, published_at",
+        )
+        .in("id", pageWishIds),
+    ]);
+
+    if (reportsRes.error) throw reportsRes.error;
+    if (wishesRes.error) throw wishesRes.error;
+
+    const reportsByWish = new Map<string, AdminReportItem[]>();
+    for (const rep of reportsRes.data ?? []) {
       const wishId = rep.wish_id as string;
-      const item: AdminReportItem = {
+      const list = reportsByWish.get(wishId) ?? [];
+      list.push({
         id: toReportId(rep.id as string),
         wish_id: toWishId(wishId),
         reason: rep.reason as ReportReason,
@@ -586,63 +758,22 @@ export class SupabaseBackendStore implements BackendStore {
         status: rep.status as "open" | "resolved",
         created_at: rep.created_at as string,
         resolved_at: (rep.resolved_at as string | null) ?? null,
-      };
-      const entry = grouped.get(wishId);
-      if (!entry) {
-        grouped.set(wishId, {
-          latestReportedAt: item.created_at,
-          reports: [item],
-        });
-      } else {
-        entry.reports.push(item);
-        if (item.created_at > entry.latestReportedAt) {
-          entry.latestReportedAt = item.created_at;
-        }
-      }
+      });
+      reportsByWish.set(wishId, list);
     }
 
-    let ordered = Array.from(grouped.entries()).sort((a, b) => {
-      if (b[1].latestReportedAt !== a[1].latestReportedAt) {
-        return b[1].latestReportedAt.localeCompare(a[1].latestReportedAt);
-      }
-      return b[0].localeCompare(a[0]);
-    });
-
-    if (params.cursor) {
-      const { ts, id } = params.cursor;
-      ordered = ordered.filter(
-        ([wid, group]) =>
-          group.latestReportedAt < ts ||
-          (group.latestReportedAt === ts && wid < id),
-      );
-    }
-
-    const hasMore = ordered.length > params.limit;
-    const pageEntries = hasMore ? ordered.slice(0, params.limit) : ordered;
-    const pageWishIds = pageEntries.map(([wid]) => wid);
-
-    if (pageWishIds.length === 0) {
-      return { items: [], nextCursor: null };
-    }
-
-    const { data: wishes, error: wishErr } = await db
-      .from("wishes")
-      .select(
-        "id, title, message, sender_nickname, sender_real_name, recipient_nickname, recipient_real_name, has_recipient_email, sender_consent_reveal, recipient_consent_status, status, like_count, created_at, published_at",
-      )
-      .in("id", pageWishIds);
-
-    if (wishErr) throw wishErr;
-
-    const wishMap = new Map((wishes ?? []).map((w) => [w.id as string, w]));
+    const wishMap = new Map(
+      (wishesRes.data ?? []).map((w) => [w.id as string, w]),
+    );
 
     const items: AdminReportGroup[] = [];
     let lastTs = "";
     let lastId = "";
 
-    for (const [wishId, group] of pageEntries) {
-      const row = wishMap.get(wishId);
+    for (const entry of pageEntries) {
+      const row = wishMap.get(entry.wish_id);
       if (!row) continue;
+      const reports = reportsByWish.get(entry.wish_id) ?? [];
       items.push({
         wish: {
           id: toWishId(row.id as string),
@@ -658,14 +789,14 @@ export class SupabaseBackendStore implements BackendStore {
             row.recipient_consent_status as RecipientConsentStatus,
           status: row.status as WishStatus,
           like_count: Number(row.like_count ?? 0),
-          open_report_count: group.reports.length,
+          open_report_count: reports.length,
           created_at: row.created_at as string,
           published_at: (row.published_at as string | null) ?? null,
         },
-        reports: group.reports,
+        reports,
       });
-      lastTs = group.latestReportedAt;
-      lastId = wishId;
+      lastTs = entry.latest_reported_at;
+      lastId = entry.wish_id;
     }
 
     const nextCursor =

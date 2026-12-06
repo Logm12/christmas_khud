@@ -27,10 +27,16 @@ import {
 } from "@/app/api/wishes/[id]/like/route";
 import { POST as wishReportsPOST } from "@/app/api/wishes/[id]/reports/route";
 import { GET as wishesGET, POST as wishesPOST } from "@/app/api/wishes/route";
-import { ADMIN_COOKIE_NAME } from "@/lib/server/auth";
+import {
+  ADMIN_COOKIE_NAME,
+  encodeAdminSessionCookie,
+} from "@/lib/server/auth";
 import { setClockForTesting } from "@/lib/server/clock";
 import { setBackendStoreForTesting } from "@/lib/server/store";
-import { VISITOR_COOKIE_NAME } from "@/lib/server/visitor";
+import {
+  createSignedVisitorCookieValue,
+  VISITOR_COOKIE_NAME,
+} from "@/lib/server/visitor";
 import { InMemoryBackendStore } from "../helpers/in-memory-store";
 
 const BASE_URL = "http://localhost:3000";
@@ -97,6 +103,7 @@ function validWishBody(overrides: Record<string, unknown> = {}) {
 
 let store: InMemoryBackendStore;
 let adminToken: string;
+let adminCookie: string;
 
 beforeEach(() => {
   store = new InMemoryBackendStore();
@@ -108,6 +115,7 @@ beforeEach(() => {
     password: "StrongPassword!123",
   });
   adminToken = seeded.token;
+  adminCookie = encodeAdminSessionCookie({ accessToken: adminToken });
   delete process.env.REVEAL_RECIPIENT_ENABLED;
   delete process.env.DONATION_ENABLED;
 });
@@ -162,7 +170,7 @@ describe("P0-2: Wish Submission, Validation, Keyword Filter, Idempotency & Rate 
     expect(store.wishes.get(data1.id)?.recipient_consent_status).toBe("pending");
 
     const vid = extractCookieValue(res1, VISITOR_COOKIE_NAME);
-    expect(vid).toMatch(/^[a-f0-9]{64}$/);
+    expect(vid).toMatch(/^[a-f0-9]{64}\.[a-f0-9]{32}$/);
 
     // Replay same key + same body -> same ID, no duplicate row
     const res2 = await wishesPOST(
@@ -239,7 +247,7 @@ describe("P0-2: Wish Submission, Validation, Keyword Filter, Idempotency & Rate 
   });
 
   it("enforces rate limit (3 wishes / 5 min / browser) with 429 and Retry-After", async () => {
-    const vid = "a".repeat(64);
+    const vid = createSignedVisitorCookieValue("a".repeat(64));
     for (let i = 1; i <= 3; i += 1) {
       const res = await wishesPOST(
         makeRequest("/api/wishes", {
@@ -307,7 +315,7 @@ describe("P0-3: Public Wall Zero-Leak (Real Names & Email) & Independent Recipie
       const approveRes = await adminWishModeratePATCH(
         makeRequest(`/api/admin/wishes/${id}`, {
           method: "PATCH",
-          cookies: { [ADMIN_COOKIE_NAME]: adminToken },
+          cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
           body: { action: "approve" },
         }),
         { params: Promise.resolve({ id }) },
@@ -362,7 +370,7 @@ describe("P0-3: Public Wall Zero-Leak (Real Names & Email) & Independent Recipie
     // Admin list exposes `has_recipient_email: true` and NEVER raw email
     const adminWishesRes = await adminWishesGET(
       makeRequest("/api/admin/wishes?status=approved", {
-        cookies: { [ADMIN_COOKIE_NAME]: adminToken },
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
       }),
     );
     const adminWishesRaw = await adminWishesRes.text();
@@ -375,7 +383,7 @@ describe("P0-3: Public Wall Zero-Leak (Real Names & Email) & Independent Recipie
     const delRes = await adminWishModeratePATCH(
       makeRequest(`/api/admin/wishes/${wish1Id}`, {
         method: "PATCH",
-        cookies: { [ADMIN_COOKIE_NAME]: adminToken },
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
         body: { action: "delete" },
       }),
       { params: Promise.resolve({ id: wish1Id }) },
@@ -406,15 +414,15 @@ describe("P0-4: Likes Idempotency, Reports, Atomic Resolution & FE Parser Compat
     await adminWishModeratePATCH(
       makeRequest(`/api/admin/wishes/${wishId}`, {
         method: "PATCH",
-        cookies: { [ADMIN_COOKIE_NAME]: adminToken },
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
         body: { action: "approve" },
       }),
       { params: Promise.resolve({ id: wishId }) },
     );
 
-    const v1 = "1".repeat(64);
-    const v2 = "2".repeat(64);
-    const v3 = "3".repeat(64);
+    const v1 = createSignedVisitorCookieValue("1".repeat(64));
+    const v2 = createSignedVisitorCookieValue("2".repeat(64));
+    const v3 = createSignedVisitorCookieValue("3".repeat(64));
 
     // Idempotent PUT like x2
     const put1 = parseLikeWishResponse(
@@ -514,7 +522,7 @@ describe("P0-4: Likes Idempotency, Reports, Atomic Resolution & FE Parser Compat
     // Admin reports list passes FE `parseAdminReportListResponse` & never leaks reporter_hash
     const adminRepRes = await adminReportsGET(
       makeRequest("/api/admin/reports", {
-        cookies: { [ADMIN_COOKIE_NAME]: adminToken },
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
       }),
     );
     const adminRepRaw = await adminRepRes.text();
@@ -528,7 +536,7 @@ describe("P0-4: Likes Idempotency, Reports, Atomic Resolution & FE Parser Compat
     const resolveRes = await adminReportResolvePATCH(
       makeRequest(`/api/admin/reports/${wishId}`, {
         method: "PATCH",
-        cookies: { [ADMIN_COOKIE_NAME]: adminToken },
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
         body: { action: "hide" },
       }),
       { params: Promise.resolve({ wishId }) },
@@ -557,7 +565,11 @@ describe("P0-5: Admin Auth, Allowlist, Pagination & Brute-Force Protection", () 
       (
         await adminSessionGET(
           makeRequest("/api/admin/session", {
-            cookies: { [ADMIN_COOKIE_NAME]: outsider.token },
+            cookies: {
+              [ADMIN_COOKIE_NAME]: encodeAdminSessionCookie({
+                accessToken: outsider.token,
+              }),
+            },
           }),
         )
       ).status,
@@ -613,7 +625,11 @@ describe("P0-5: Admin Auth, Allowlist, Pagination & Brute-Force Protection", () 
         makeRequest("/api/wishes", {
           method: "POST",
           headers: { "idempotency-key": `page-wish-key-000${i}` },
-          cookies: { [VISITOR_COOKIE_NAME]: `${i}`.repeat(64) },
+          cookies: {
+            [VISITOR_COOKIE_NAME]: createSignedVisitorCookieValue(
+              `${i}`.repeat(64),
+            ),
+          },
           ip: `10.5.0.${i}`,
           body: validWishBody({ title: `Wish ${i}` }),
         }),
@@ -622,7 +638,7 @@ describe("P0-5: Admin Auth, Allowlist, Pagination & Brute-Force Protection", () 
       await adminWishModeratePATCH(
         makeRequest(`/api/admin/wishes/${id}`, {
           method: "PATCH",
-          cookies: { [ADMIN_COOKIE_NAME]: adminToken },
+          cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
           body: { action: "approve" },
         }),
         { params: Promise.resolve({ id }) },

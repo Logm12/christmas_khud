@@ -1,5 +1,5 @@
 import "server-only";
-import { getServerEnv } from "./env";
+import { getCampaignEnv } from "./env";
 
 type ClockProvider = () => Date;
 
@@ -17,7 +17,7 @@ export function getServerNow(): Date {
 }
 
 export function getRevealAtDate(): Date {
-  const { revealAtIso } = getServerEnv();
+  const { revealAtIso } = getCampaignEnv();
   return new Date(revealAtIso);
 }
 

@@ -13,6 +13,7 @@ export interface AdminWishCardProps {
   wish: AdminWishItem;
   busy: boolean;
   onApprove: (wishId: WishId) => void;
+  onResendConsent?: (wishId: WishId) => void;
   onRequestDestructive: (
     wishId: WishId,
     action: Extract<AdminWishModerationAction, "reject" | "hide" | "delete">
@@ -23,6 +24,7 @@ export function AdminWishCard({
   wish,
   busy,
   onApprove,
+  onResendConsent,
   onRequestDestructive,
 }: AdminWishCardProps) {
   const { t } = useLanguage();
@@ -80,6 +82,19 @@ export function AdminWishCard({
             {t.admin.actions.hide}
           </Button>
         )}
+        {wish.status === "approved" &&
+          wish.has_recipient_email &&
+          wish.recipient_consent_status === "pending" &&
+          onResendConsent && (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => onResendConsent(wish.id)}
+            >
+              {t.admin.actions.resendConsent}
+            </Button>
+          )}
         {wish.status !== "deleted" && (
           <Button
             size="sm"

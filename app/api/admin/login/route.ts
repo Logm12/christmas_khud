@@ -99,7 +99,10 @@ export async function POST(request: NextRequest) {
     };
 
     const response = jsonNoStore(payload, { status: 200 });
-    return attachAdminSessionCookie(response, signIn.accessToken);
+    return attachAdminSessionCookie(response, {
+      accessToken: signIn.accessToken,
+      refreshToken: signIn.refreshToken ?? null,
+    });
   } catch (error) {
     return handleRouteError(error);
   }

@@ -3,7 +3,7 @@ import {
   toWishId,
   type AdminReportModerationResponse,
 } from "@/shared/contracts";
-import { requireAdmin } from "@/lib/server/auth";
+import { applyRefreshedAdminCookie, requireAdmin } from "@/lib/server/auth";
 import { assertValidOrigin } from "@/lib/server/csrf";
 import {
   handleRouteError,
@@ -69,7 +69,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       resolved_count: result.resolved_count,
     };
 
-    return jsonNoStore(payload, { status: 200 });
+    const response = jsonNoStore(payload, { status: 200 });
+    return applyRefreshedAdminCookie(response, admin);
   } catch (error) {
     return handleRouteError(error);
   }

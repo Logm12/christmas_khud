@@ -77,8 +77,40 @@ export interface KeysetCursor {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const ISO_TIMESTAMP_REGEX =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * Normalizes ISO-8601 timestamps for safe PostgREST keyset filtering:
+ * - Converts `+00:00` / `-00:00` offsets to `Z` while keeping microsecond precision
+ * - Rejects non-ISO dates (including commas/spaces that could break `.or()`)
+ */
+export function normalizeCursorTimestamp(rawTs: string): string {
+  const trimmed = rawTs.trim();
+  if (!ISO_TIMESTAMP_REGEX.test(trimmed) || Number.isNaN(Date.parse(trimmed))) {
+    throw new ServerApiError({
+      status: 400,
+      code: "VALIDATION_ERROR",
+      message: "Tham số cursor không hợp lệ.",
+      field: "cursor",
+    });
+  }
+
+  if (trimmed.endsWith("+00:00") || trimmed.endsWith("-00:00")) {
+    return `${trimmed.slice(0, -6)}Z`;
+  }
+  if (trimmed.endsWith("Z")) {
+    return trimmed;
+  }
+  return new Date(trimmed).toISOString();
+}
+
 export function encodeCursor(cursor: KeysetCursor): string {
-  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
+  const normalized: KeysetCursor = {
+    ts: normalizeCursorTimestamp(cursor.ts),
+    id: cursor.id.toLowerCase(),
+  };
+  return Buffer.from(JSON.stringify(normalized), "utf8").toString("base64url");
 }
 
 export function decodeCursor(raw: string): KeysetCursor {
@@ -88,12 +120,14 @@ export function decodeCursor(raw: string): KeysetCursor {
     if (
       typeof parsed.ts !== "string" ||
       typeof parsed.id !== "string" ||
-      Number.isNaN(Date.parse(parsed.ts)) ||
       !UUID_REGEX.test(parsed.id)
     ) {
       throw new Error("Invalid cursor payload");
     }
-    return { ts: parsed.ts, id: parsed.id };
+    return {
+      ts: normalizeCursorTimestamp(parsed.ts),
+      id: parsed.id.toLowerCase(),
+    };
   } catch {
     throw new ServerApiError({
       status: 400,

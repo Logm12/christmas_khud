@@ -15,6 +15,8 @@ function extractOrigin(urlValue: string | null): string | null {
 /**
  * Verifies same-origin / allowlisted Origin (or Referer fallback) on
  * state-changing HTTP methods to mitigate CSRF attacks.
+ *
+ * Never trusts client-spoofable `x-forwarded-host` / `x-forwarded-proto` headers.
  */
 export function assertValidOrigin(request: Request): void {
   const method = request.method.toUpperCase();
@@ -31,17 +33,19 @@ export function assertValidOrigin(request: Request): void {
   const expectedOrigins = new Set<string>(env.allowedOrigins);
 
   const selfOrigin = extractOrigin(request.url);
-  if (selfOrigin) {
-    expectedOrigins.add(selfOrigin);
-  }
+  const hostHeader = request.headers.get("host")?.trim();
 
-  const hostHeader =
-    request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  const protoHeader =
-    request.headers.get("x-forwarded-proto") ??
-    (env.isProduction ? "https" : "http");
-  if (hostHeader) {
-    expectedOrigins.add(`${protoHeader}://${hostHeader}`.replace(/\/+$/, ""));
+  if (!env.isProduction || expectedOrigins.size === 0) {
+    if (selfOrigin) {
+      expectedOrigins.add(selfOrigin);
+    }
+    if (hostHeader) {
+      const proto = env.isProduction ? "https" : "http";
+      const normalizedHostOrigin = extractOrigin(`${proto}://${hostHeader}`);
+      if (normalizedHostOrigin) {
+        expectedOrigins.add(normalizedHostOrigin);
+      }
+    }
   }
 
   if (!requestOrigin) {

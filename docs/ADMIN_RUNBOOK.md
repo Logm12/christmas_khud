@@ -13,6 +13,7 @@ Hướng dẫn thiết lập Supabase (Staging & Production tách biệt), chạ
    1. `db/migrations/001_init_schema.sql`
    2. `db/migrations/002_rls_and_indexes.sql`
    3. `db/migrations/003_rpc_functions.sql`
+   4. `db/migrations/004_recipient_consent_and_report_rpc.sql`
 3. *(Chỉ cho Staging — KHÔNG chạy trên Production)*: Chạy `db/seed_staging.sql` để tạo dữ liệu thử nghiệm.
 4. **Kiểm chứng RLS deny-all (P0):**
    ```bash
@@ -63,8 +64,11 @@ Hướng dẫn thiết lập Supabase (Staging & Production tách biệt), chạ
 | `SUPABASE_ANON_KEY` | Publishable key Staging (`sb_publishable_...`) | Publishable key Prod | Dùng server-side cho `signInWithPassword` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret key Staging (`sb_secret_...`) | Secret key Prod | **KHÔNG dùng prefix `NEXT_PUBLIC_`** |
 | `COOKIE_SECRET` | `openssl rand -hex 32` | `openssl rand -hex 32` (khác staging) | HMAC visitor/reporter/IP hash |
-| `ADMIN_SESSION_SECRET` | `openssl rand -hex 32` | `openssl rand -hex 32` | Secret riêng |
+| `ADMIN_SESSION_SECRET` | `openssl rand -hex 32` | `openssl rand -hex 32` | Mã hóa AES-256-GCM cookie phiên admin |
 | `APP_ALLOWED_ORIGINS` | `https://<staging>` | `https://<prod>` | CSRF origin allowlist |
+| `APP_BASE_URL` | `https://<staging>` | `https://<prod>` | URL gốc tạo link xác nhận email `/consent` |
+| `RESEND_API_KEY` | Resend API key (tùy chọn) | Resend API key | Gửi email xác nhận đồng ý người nhận |
+| `EMAIL_FROM` | `Winter Lights <noreply@...>` | `Winter Lights <noreply@...>` | Email gửi đi (domain đã verify trên Resend) |
 | `REVEAL_AT_ISO` | `2026-12-23T17:00:00Z` | **`2026-12-23T17:00:00Z`** | `2026-12-24 00:00 ICT` |
 | `REVEAL_RECIPIENT_ENABLED` | `true` | `true` hoặc `false` | Chỉ ảnh hưởng bài đã `recipient_consent_status='verified'` |
 | `DONATION_ENABLED` | `false` | **`false`** | Chỉ bật khi Lead/BCH xác nhận QR |

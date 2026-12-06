@@ -192,6 +192,7 @@ export interface Dictionary {
     loginButton: string;
     loggingInButton: string;
     loginRequiredError: string;
+    invalidCredentialsError: string;
     dashboardTitle: string;
     logoutButton: string;
     tabWishes: string;
@@ -212,6 +213,7 @@ export interface Dictionary {
       hide: string;
       delete: string;
       retain: string;
+      resendConsent: string;
     };
     confirmTitle: string;
     confirmBody: Record<"reject" | "hide" | "delete", string>;
@@ -220,8 +222,35 @@ export interface Dictionary {
     emptyWishes: string;
     emptyReports: string;
     actionSuccess: string;
+    resendConsentSuccess: string;
+    resendConsentSkipped: string;
     sessionExpired: string;
     loadMore: string;
+  };
+  consent: {
+    pageTitle: string;
+    subtitle: string;
+    loading: string;
+    wishTitleLabel: string;
+    fromNicknameLabel: string;
+    toNicknameLabel: string;
+    christmasNoteBefore: string;
+    christmasNoteAfter: string;
+    confirmButton: string;
+    confirmingButton: string;
+    declineButton: string;
+    decliningButton: string;
+    verifiedTitle: string;
+    verifiedBodyBefore: string;
+    verifiedBodyAfter: string;
+    declinedTitle: string;
+    declinedBody: string;
+    expiredTitle: string;
+    expiredBody: string;
+    invalidTitle: string;
+    invalidBody: string;
+    viewWall: string;
+    backHome: string;
   };
   preview: {
     title: string;

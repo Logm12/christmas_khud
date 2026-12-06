@@ -11,7 +11,10 @@ export type RateLimitScope =
   | "report_submit_ip"
   | "like_action_visitor"
   | "admin_login_ip"
-  | "admin_login_identifier";
+  | "admin_login_identifier"
+  | "admin_resend_consent_ip"
+  | "consent_lookup_ip"
+  | "consent_submit_ip";
 
 export async function enforceRateLimit(params: {
   scope: RateLimitScope;

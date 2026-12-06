@@ -11,6 +11,7 @@ import {
   type AdminReportItem,
   type AdminReportModerationRequest,
   type AdminReportModerationResponse,
+  type AdminResendConsentResponse,
   type AdminSessionResponse,
   type AdminWishItem,
   type AdminWishModerationRequest,
@@ -22,7 +23,11 @@ import {
   type CreateWishResponse,
   type LikeWishResponse,
   type PublicWishItem,
+  type RecipientConsentLookupResponse,
+  type RecipientConsentLookupStatus,
   type RecipientConsentStatus,
+  type RecipientConsentSubmitRequest,
+  type RecipientConsentSubmitResponse,
   type ReportStatus,
   type WishId,
   type WishStatus,
@@ -176,6 +181,8 @@ export function createMockApiTransport(
   const reportIdempotency = new Map<string, IdempotencyRecord>();
   let adminAuthenticated = false;
   let adminUsername: string | undefined;
+  let mockPendingConsentStatus: RecipientConsentLookupStatus = "pending";
+  let mockPendingTokenUsed = false;
   let sequence = 100;
 
   function isRevealed(): boolean {
@@ -682,6 +689,118 @@ export function createMockApiTransport(
           })),
           next_cursor: page.next_cursor,
         } as T;
+      }
+
+      // Recipient consent verification lookup & submit
+      if (method === "GET" && pathname === "/consent") {
+        const token = url.searchParams.get("token")?.trim();
+        const targetWish = wishes[1] ?? wishes[0]!;
+        if (token === "mock-pending-token") {
+          const res: RecipientConsentLookupResponse = {
+            status: mockPendingConsentStatus,
+            wish_title: targetWish.title,
+            sender_nickname: targetWish.sender_nickname,
+            recipient_nickname: targetWish.recipient_nickname,
+            reveal_at: revealAt,
+            revealed: isRevealed(),
+          };
+          return res as T;
+        }
+        if (token === "mock-expired-token") {
+          const res: RecipientConsentLookupResponse = {
+            status: "expired",
+            wish_title: targetWish.title,
+            sender_nickname: targetWish.sender_nickname,
+            recipient_nickname: targetWish.recipient_nickname,
+            reveal_at: revealAt,
+            revealed: isRevealed(),
+          };
+          return res as T;
+        }
+        throw new ApiError({
+          code: "NOT_FOUND",
+          status: 404,
+          message: "Consent token not found.",
+        });
+      }
+
+      if (method === "POST" && pathname === "/consent") {
+        const reqBody = body as RecipientConsentSubmitRequest | undefined;
+        const token = reqBody?.token?.trim();
+        const decision = reqBody?.decision;
+        if (token === "mock-expired-token") {
+          throw new ApiError({
+            code: "CONFLICT",
+            status: 409,
+            message: "Consent link has expired.",
+          });
+        }
+        if (token !== "mock-pending-token") {
+          throw new ApiError({
+            code: "NOT_FOUND",
+            status: 404,
+            message: "Consent token not found.",
+          });
+        }
+        if (mockPendingTokenUsed) {
+          throw new ApiError({
+            code: "CONFLICT",
+            status: 409,
+            message: "Consent has already been recorded.",
+          });
+        }
+        if (decision !== "verify" && decision !== "decline") {
+          throw new ApiError({
+            code: "VALIDATION_ERROR",
+            status: 422,
+            field: "decision",
+            message: "Invalid consent decision.",
+          });
+        }
+
+        const nextStatus = decision === "verify" ? "verified" : "declined";
+        mockPendingConsentStatus = nextStatus;
+        mockPendingTokenUsed = true;
+        if (wishes[1]) {
+          wishes[1].recipient_consent_status = nextStatus;
+        }
+
+        const res: RecipientConsentSubmitResponse = {
+          status: nextStatus,
+          reveal_at: revealAt,
+          revealed: isRevealed(),
+        };
+        return res as T;
+      }
+
+      // Admin resend consent email
+      const resendMatch = pathname.match(
+        /^\/admin\/wishes\/([^/]+)\/resend-consent$/
+      );
+      if (resendMatch && method === "POST") {
+        requireAdmin();
+        const wishId = decodeURIComponent(resendMatch[1]);
+        const wish = wishes.find((w) => w.id === wishId);
+        if (!wish || wish.status === "deleted") {
+          throw new ApiError({
+            code: "NOT_FOUND",
+            status: 404,
+            message: "Wish not found.",
+          });
+        }
+        if (
+          wish.status !== "approved" ||
+          !wish.recipient_email ||
+          wish.recipient_consent_status !== "pending"
+        ) {
+          throw new ApiError({
+            code: "CONFLICT",
+            status: 409,
+            message: "Wish is not eligible for resending consent email.",
+          });
+        }
+        const res: AdminResendConsentResponse = { sent: true };
+        return res as T;
       }
 
       // Admin moderate reports
