@@ -16,11 +16,11 @@ export interface ButtonStyleOptions {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-white font-semibold hover:bg-primary-hover disabled:bg-primary-soft disabled:cursor-not-allowed",
+    "bg-primary text-on-primary font-semibold hover:bg-primary-hover disabled:bg-primary-soft disabled:cursor-not-allowed",
   secondary:
-    "bg-page border border-border text-primary font-heading font-bold hover:bg-card/60 disabled:opacity-50 disabled:cursor-not-allowed",
+    "bg-page border border-border text-accent font-heading font-bold hover:bg-card/60 disabled:opacity-50 disabled:cursor-not-allowed",
   ghost:
-    "bg-transparent text-primary font-semibold hover:bg-card/50 disabled:opacity-50 disabled:cursor-not-allowed",
+    "bg-transparent text-accent font-semibold hover:bg-card/50 disabled:opacity-50 disabled:cursor-not-allowed",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

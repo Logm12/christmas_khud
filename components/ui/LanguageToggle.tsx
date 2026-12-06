@@ -17,7 +17,7 @@ export function LanguageToggle() {
         aria-pressed={locale === "vi"}
         className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[calc(var(--radius-control)-2px)] px-3 font-semibold transition-colors ${
           locale === "vi"
-            ? "bg-primary text-white"
+            ? "bg-primary text-on-primary"
             : "text-ink-muted hover:text-ink"
         }`}
       >
@@ -29,7 +29,7 @@ export function LanguageToggle() {
         aria-pressed={locale === "en"}
         className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[calc(var(--radius-control)-2px)] px-3 font-semibold transition-colors ${
           locale === "en"
-            ? "bg-primary text-white"
+            ? "bg-primary text-on-primary"
             : "text-ink-muted hover:text-ink"
         }`}
       >

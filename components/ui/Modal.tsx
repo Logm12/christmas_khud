@@ -41,7 +41,7 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
           onClose();
         }
       }}
-      className="m-auto w-[min(92vw,28rem)] rounded-2xl border-2 border-primary-hover bg-page p-0 text-ink shadow-lg backdrop:bg-ink/40"
+      className="m-auto w-[min(92vw,28rem)] rounded-2xl border-2 border-accent bg-page p-0 text-ink shadow-lg backdrop:bg-ink/40"
     >
       <div className="flex flex-col gap-4 p-6">
         <div className="flex items-start justify-between gap-4">

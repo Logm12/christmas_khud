@@ -22,7 +22,7 @@ export function SiteFooter() {
         <div className="flex flex-col gap-2 sm:items-end">
           <Link
             href="/rules"
-            className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline"
           >
             {t.nav.rulesFull}
           </Link>

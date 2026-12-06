@@ -7,6 +7,7 @@ import { Menu, X } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { ButtonLink } from "@/components/ui/Button";
 import { LanguageToggle } from "@/components/ui/LanguageToggle";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Container } from "./Container";
 import { MobileNav } from "./MobileNav";
 import { PRIMARY_CTA_HREF, PUBLIC_NAV_ITEMS } from "./nav-items";
@@ -33,6 +34,7 @@ export function SiteHeader() {
           </Link>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <LanguageToggle />
             <button
               type="button"
@@ -40,7 +42,7 @@ export function SiteHeader() {
               aria-expanded={menuOpen}
               aria-controls={mobileNavId}
               aria-label={menuOpen ? t.nav.menuClose : t.nav.menuOpen}
-              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-[var(--radius-control)] border border-border bg-page text-primary transition-colors hover:bg-card/60"
+              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-[var(--radius-control)] border border-border bg-page text-accent transition-colors hover:bg-card/60"
             >
               {menuOpen ? (
                 <X className="size-5" aria-hidden="true" />
@@ -66,8 +68,8 @@ export function SiteHeader() {
                   aria-current={active ? "page" : undefined}
                   className={`inline-flex min-h-11 items-center rounded-[var(--radius-control)] border px-4 py-2 font-heading text-sm font-bold whitespace-nowrap transition-colors ${
                     active
-                      ? "border-primary bg-card text-primary"
-                      : "border-border bg-page text-primary hover:bg-card/60"
+                      ? "border-accent bg-card text-accent"
+                      : "border-border bg-page text-accent hover:bg-card/60"
                   }`}
                 >
                   {t.nav[item.key]}
@@ -86,6 +88,7 @@ export function SiteHeader() {
           </Link>
 
           <div className="flex items-center justify-end gap-3">
+            <ThemeToggle />
             <LanguageToggle />
             <ButtonLink href={PRIMARY_CTA_HREF} variant="primary">
               {t.nav.sendCta}

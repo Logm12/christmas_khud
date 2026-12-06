@@ -1,3 +1,5 @@
+import type { RecipientConsentStatus, ReportReason, WishStatus } from "@/shared/contracts";
+
 export type Locale = "vi" | "en";
 
 export const DEFAULT_LOCALE: Locale = "vi";
@@ -15,6 +17,12 @@ export interface Dictionary {
     switchToEn: string;
     switchToVi: string;
     statusReady: string;
+  };
+  theme: {
+    lightLabel: string;
+    darkLabel: string;
+    switchToDark: string;
+    switchToLight: string;
   };
   nav: {
     home: string;
@@ -48,6 +56,172 @@ export interface Dictionary {
     emptyDescription: string;
     errorTitle: string;
     errorDescription: string;
+  };
+  countdown: {
+    heading: string;
+    targetNote: string;
+    days: string;
+    hours: string;
+    minutes: string;
+    seconds: string;
+    completedTitle: string;
+    completedBody: string;
+    loading: string;
+    errorMessage: string;
+  };
+  home: {
+    heroTitle: string;
+    heroSubtitle: string;
+    primaryCta: string;
+    secondaryCta: string;
+    warmWinterLink: string;
+    rulesLink: string;
+    storyStripTitle: string;
+    storyStripBody: string;
+    storyStripCta: string;
+  };
+  warmWinter: {
+    pageTitle: string;
+    scene1Eyebrow: string;
+    scene1Title: string;
+    scene1Cta: string;
+    scene2Eyebrow: string;
+    scene2Title: string;
+    scene2Body: string;
+    scene3Eyebrow: string;
+    scene3Title: string;
+    scene3Body: string;
+    scene4Eyebrow: string;
+    scene4Title: string;
+    qrPlaceholderBadge: string;
+    qrPlaceholderCaption: string;
+    donationPendingNotice: string;
+    officialSourceLabel: string;
+    recipientUnitLabel: string;
+    accountHolderLabel: string;
+    transferNoteLabel: string;
+    backToWall: string;
+    backToHome: string;
+  };
+  send: {
+    pageTitle: string;
+    backHome: string;
+    privacyTitle: string;
+    privacyPoints: [string, string, string];
+    fields: {
+      titleLabel: string;
+      titlePlaceholder: string;
+      messageLabel: string;
+      messagePlaceholder: string;
+      senderNicknameLabel: string;
+      senderNicknamePlaceholder: string;
+      senderRealNameLabel: string;
+      senderRealNamePlaceholder: string;
+      recipientNicknameLabel: string;
+      recipientNicknamePlaceholder: string;
+      recipientRealNameLabel: string;
+      recipientRealNamePlaceholder: string;
+      recipientEmailLabel: string;
+      recipientEmailPlaceholder: string;
+      recipientEmailHint: string;
+      consentLabel: string;
+      consentHint: string;
+    };
+    clearButton: string;
+    clearModalTitle: string;
+    clearModalBody: string;
+    clearModalConfirm: string;
+    clearModalCancel: string;
+    submitButton: string;
+    submittingButton: string;
+  };
+  received: {
+    title: string;
+    subtitle: string;
+    body: string;
+    viewWall: string;
+    sendAnother: string;
+    warmWinterLink: string;
+    directTitle: string;
+    directBody: string;
+    directCta: string;
+  };
+  wall: {
+    pageTitle: string;
+    backHome: string;
+    sendCta: string;
+    beforeRevealBanner: string;
+    afterRevealBanner: string;
+    fromPrefix: string;
+    toPrefix: string;
+    secretIdentityNote: string;
+    unverifiedRecipientNote: string;
+    likeLabel: string;
+    unlikeLabel: string;
+    reportLabel: string;
+    loadMore: string;
+    loadingMore: string;
+    emptyCta: string;
+  };
+  report: {
+    modalTitle: string;
+    reasons: Record<ReportReason, string>;
+    detailsLabel: string;
+    detailsPlaceholder: string;
+    submit: string;
+    submitting: string;
+    cancel: string;
+    successTitle: string;
+    successBody: string;
+  };
+  rules: {
+    pageTitle: string;
+    backHome: string;
+    sections: Array<{
+      title: string;
+      body: string;
+    }>;
+    returnHome: string;
+  };
+  admin: {
+    loginTitle: string;
+    usernameLabel: string;
+    usernamePlaceholder: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    loginButton: string;
+    loggingInButton: string;
+    loginRequiredError: string;
+    dashboardTitle: string;
+    logoutButton: string;
+    tabWishes: string;
+    tabReports: string;
+    statusLabels: Record<Exclude<WishStatus, "deleted">, string>;
+    consentLabels: Record<RecipientConsentStatus, string>;
+    senderLabel: string;
+    recipientLabel: string;
+    emailProvided: string;
+    emailNotProvided: string;
+    senderConsentYes: string;
+    senderConsentNo: string;
+    reportCountLabel: string;
+    reportReasonPrefix: string;
+    actions: {
+      approve: string;
+      reject: string;
+      hide: string;
+      delete: string;
+      retain: string;
+    };
+    confirmTitle: string;
+    confirmBody: Record<"reject" | "hide" | "delete", string>;
+    confirmSubmit: string;
+    confirmCancel: string;
+    emptyWishes: string;
+    emptyReports: string;
+    actionSuccess: string;
+    sessionExpired: string;
+    loadMore: string;
   };
   preview: {
     title: string;

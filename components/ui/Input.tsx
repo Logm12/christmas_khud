@@ -32,7 +32,7 @@ export function Input({
     <div className="flex flex-col gap-2">
       <label
         htmlFor={inputId}
-        className="font-heading text-sm font-bold text-primary-hover"
+        className="font-heading text-sm font-bold text-accent-hover"
       >
         {label}
         {required ? (
