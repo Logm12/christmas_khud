@@ -28,14 +28,14 @@ export function WishWallView() {
   const [reportTarget, setReportTarget] = useState<PublicWishItem | null>(null);
 
   return (
-    <div className="flex flex-1 flex-col pb-16">
+    <div className="flex flex-1 flex-col pb-12 sm:pb-16">
       <div className="overflow-hidden">
         <Container className="flex justify-center">
-          <GarlandDecor className="-mt-2 w-full max-w-2xl sm:-mt-4" />
+          <GarlandDecor className="w-full max-w-2xl" />
         </Container>
       </div>
 
-      <Container className="space-y-8 pt-4 sm:pt-6">
+      <Container className="space-y-6 pt-3 sm:space-y-8 sm:pt-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link
             href="/"

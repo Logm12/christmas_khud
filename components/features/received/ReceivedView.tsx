@@ -60,7 +60,8 @@ export function ReceivedView() {
             width={ASSETS.illustrations.wishReceived.width}
             height={ASSETS.illustrations.wishReceived.height}
             priority
-            className="h-auto w-36 max-w-full select-none object-contain sm:w-44"
+            sizes="(max-width: 640px) 144px, 176px"
+            className="wl-decor-lift h-auto w-36 max-w-full select-none object-contain sm:w-44"
           />
 
           <div className="space-y-2">

@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 
@@ -80,7 +80,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           {items.map((item) => {
             const Icon = VARIANT_ICON[item.variant];
             return (
-              <motion.div
+              <m.div
                 key={item.id}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -98,7 +98,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 >
                   <X className="size-4" aria-hidden="true" />
                 </button>
-              </motion.div>
+              </m.div>
             );
           })}
         </AnimatePresence>

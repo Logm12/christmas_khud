@@ -11,14 +11,14 @@ export function RulesView() {
   const { t } = useLanguage();
 
   return (
-    <div className="wl-grid-paper flex flex-1 flex-col pb-16">
+    <div className="wl-grid-paper flex flex-1 flex-col pb-12 sm:pb-16">
       <div className="overflow-hidden">
         <Container className="flex justify-center">
-          <GarlandDecor className="-mt-2 w-full max-w-2xl sm:-mt-4" />
+          <GarlandDecor className="w-full max-w-2xl" />
         </Container>
       </div>
 
-      <Container className="space-y-8 pt-4 sm:pt-8">
+      <Container className="space-y-6 pt-3 sm:space-y-8 sm:pt-5">
         <Link
           href="/"
           className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent underline-offset-4 hover:underline"

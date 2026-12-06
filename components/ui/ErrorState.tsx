@@ -30,7 +30,8 @@ export function ErrorState({
         alt=""
         width={ASSETS.illustrations.reportReceived.width}
         height={ASSETS.illustrations.reportReceived.height}
-        className="h-auto w-36 max-w-full select-none object-contain"
+        sizes="144px"
+        className="wl-decor-lift h-auto w-36 max-w-full select-none object-contain"
         aria-hidden="true"
       />
       <div className="max-w-sm space-y-1.5">

@@ -27,6 +27,7 @@ export function useWishWall(isRevealed: boolean) {
 
   const abortRef = useRef<AbortController | null>(null);
   const prevRevealedRef = useRef<boolean | null>(null);
+  const pendingLikeIdsRef = useRef<Set<WishId>>(new Set());
   const itemsRef = useRef<PublicWishItem[]>(items);
   useEffect(() => {
     itemsRef.current = items;
@@ -112,7 +113,7 @@ export function useWishWall(isRevealed: boolean) {
 
   const toggleLike = useCallback(
     async (wishId: WishId) => {
-      if (pendingLikeIds.has(wishId)) return;
+      if (pendingLikeIdsRef.current.has(wishId)) return;
       const target = itemsRef.current.find((w) => w.id === wishId);
       if (!target) return;
 
@@ -121,6 +122,7 @@ export function useWishWall(isRevealed: boolean) {
       const optimisticLiked = !wasLiked;
       const optimisticCount = Math.max(0, prevCount + (optimisticLiked ? 1 : -1));
 
+      pendingLikeIdsRef.current.add(wishId);
       setPendingLikeIds((prev) => new Set(prev).add(wishId));
       setItems((prev) =>
         prev.map((w) =>
@@ -158,6 +160,7 @@ export function useWishWall(isRevealed: boolean) {
           variant: "error",
         });
       } finally {
+        pendingLikeIdsRef.current.delete(wishId);
         setPendingLikeIds((prev) => {
           const next = new Set(prev);
           next.delete(wishId);
@@ -165,7 +168,7 @@ export function useWishWall(isRevealed: boolean) {
         });
       }
     },
-    [locale, pendingLikeIds, toast]
+    [locale, toast]
   );
 
   return {

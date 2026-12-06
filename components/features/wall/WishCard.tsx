@@ -1,7 +1,7 @@
 "use client";
 
 import { Flag, Heart } from "lucide-react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { Card } from "@/components/ui";
 import type { PublicWishItem, WishId } from "@/shared/contracts";
@@ -73,7 +73,7 @@ export function WishCard({
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <motion.button
+          <m.button
             type="button"
             disabled={likePending}
             aria-pressed={wish.liked}
@@ -92,7 +92,7 @@ export function WishCard({
               aria-hidden="true"
             />
             <span className="tabular-nums">{wish.like_count}</span>
-          </motion.button>
+          </m.button>
 
           <button
             type="button"

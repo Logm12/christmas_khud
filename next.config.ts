@@ -23,6 +23,10 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/consent",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
+      {
         source: "/api/(.*)",
         headers: [
           {

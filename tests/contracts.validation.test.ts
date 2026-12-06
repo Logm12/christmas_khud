@@ -21,7 +21,7 @@ function makeValidWishInput(
     sender_real_name: "Nguyễn Minh Khôi",
     recipient_nickname: "Mây Mùa Đông",
     recipient_real_name: "Trần Thảo Vy",
-    recipient_email: "thaovy.personal@gmail.com",
+    recipient_email: "thaovy.personal@example.test",
     sender_consent_reveal: true,
     ...overrides,
   };
@@ -32,13 +32,13 @@ describe("wish validation", () => {
     const result = validateCreateWishInput(
       makeValidWishInput({
         title: "  Chúc mừng Giáng sinh  ",
-        recipient_email: "  personal.user@yahoo.com  ",
+        recipient_email: "  personal.user@mail.example.test  ",
       })
     );
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.title).toBe("Chúc mừng Giáng sinh");
-      expect(result.data.recipient_email).toBe("personal.user@yahoo.com");
+      expect(result.data.recipient_email).toBe("personal.user@mail.example.test");
     }
   });
 

@@ -27,7 +27,8 @@ export function EmptyState({
         alt=""
         width={illustration.width}
         height={illustration.height}
-        className="h-auto w-44 max-w-full select-none object-contain sm:w-48"
+        sizes="(max-width: 640px) 176px, 192px"
+        className="wl-decor-lift h-auto w-44 max-w-full select-none object-contain sm:w-48"
         aria-hidden="true"
       />
       <div className="max-w-sm space-y-1.5">

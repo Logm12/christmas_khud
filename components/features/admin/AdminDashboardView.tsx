@@ -4,21 +4,16 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Container } from "@/components/layout/Container";
 import { useLanguage } from "@/components/providers/LanguageProvider";
-import {
-  Button,
-  Card,
-  ErrorState,
-  Modal,
-  Skeleton,
-} from "@/components/ui";
+import { Button, Card, ErrorState, Modal, Skeleton } from "@/components/ui";
 import {
   getLocalizedApiErrorMessage,
   type AdminReportModerationAction,
-  type AdminWishItem,
   type AdminWishModerationAction,
   type WishId,
 } from "@/shared/contracts";
 import { AdminHeader } from "./AdminHeader";
+import { AdminReportCard } from "./AdminReportCard";
+import { AdminWishCard } from "./AdminWishCard";
 import {
   useAdminModeration,
   type AdminWishFilter,
@@ -80,34 +75,6 @@ export function AdminDashboardView() {
     );
   }
 
-  const renderWishMeta = (wish: AdminWishItem) => (
-    <div className="space-y-1 rounded-[var(--radius-control)] border border-border/80 bg-page/70 p-3 text-xs text-ink">
-      <p>
-        <span className="font-semibold">{t.admin.senderLabel}:</span>{" "}
-        {wish.sender_nickname} ({wish.sender_real_name}) ·{" "}
-        <span className="text-ink-muted">
-          {wish.sender_consent_reveal
-            ? t.admin.senderConsentYes
-            : t.admin.senderConsentNo}
-        </span>
-      </p>
-      <p>
-        <span className="font-semibold">{t.admin.recipientLabel}:</span>{" "}
-        {wish.recipient_nickname} ({wish.recipient_real_name}) ·{" "}
-        <span className="text-ink-muted">
-          {wish.has_recipient_email
-            ? t.admin.emailProvided
-            : t.admin.emailNotProvided}
-        </span>
-      </p>
-      <p>
-        <span className="inline-flex items-center rounded bg-card-strong/70 px-2 py-0.5 font-semibold text-ink">
-          {t.admin.consentLabels[wish.recipient_consent_status]}
-        </span>
-      </p>
-    </div>
-  );
-
   return (
     <>
       <AdminHeader
@@ -118,11 +85,9 @@ export function AdminDashboardView() {
 
       <main className="flex-1 py-8 sm:py-10">
         <Container className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <h1 className="font-heading text-3xl font-black text-ink sm:text-4xl">
-              {t.admin.dashboardTitle}
-            </h1>
-          </div>
+          <h1 className="font-heading text-3xl font-black text-ink sm:text-4xl">
+            {t.admin.dashboardTitle}
+          </h1>
 
           {/* Primary segmented tabs */}
           <div
@@ -158,7 +123,6 @@ export function AdminDashboardView() {
             </button>
           </div>
 
-          {/* Status filters for wishes tab */}
           {mod.tab === "wishes" ? (
             <div className="flex flex-wrap gap-2">
               {WISH_FILTERS.map((status) => (
@@ -191,99 +155,17 @@ export function AdminDashboardView() {
               </Card>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
-                {mod.wishes.map((wish) => {
-                  const busy = mod.busyWishId === wish.id;
-                  return (
-                    <Card
-                      key={wish.id}
-                      as="article"
-                      className="flex flex-col justify-between gap-4 border border-border"
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-start justify-between gap-3">
-                          <h2 className="font-heading text-lg font-bold text-ink">
-                            {wish.title}
-                          </h2>
-                          {wish.status !== "deleted" ? (
-                            <span className="shrink-0 rounded bg-page px-2 py-0.5 text-xs font-semibold text-accent">
-                              {t.admin.statusLabels[wish.status]}
-                            </span>
-                          ) : null}
-                        </div>
-
-                        <p className="whitespace-pre-line text-sm text-ink">
-                          {wish.message}
-                        </p>
-
-                        {renderWishMeta(wish)}
-                      </div>
-
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        {(wish.status === "pending" ||
-                          wish.status === "hidden") && (
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            disabled={busy}
-                            onClick={() =>
-                              void mod.moderateWish(wish.id, "approve")
-                            }
-                          >
-                            {t.admin.actions.approve}
-                          </Button>
-                        )}
-                        {wish.status === "pending" && (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={busy}
-                            onClick={() =>
-                              setConfirmAction({
-                                kind: "wish",
-                                wishId: wish.id,
-                                action: "reject",
-                              })
-                            }
-                          >
-                            {t.admin.actions.reject}
-                          </Button>
-                        )}
-                        {wish.status === "approved" && (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={busy}
-                            onClick={() =>
-                              setConfirmAction({
-                                kind: "wish",
-                                wishId: wish.id,
-                                action: "hide",
-                              })
-                            }
-                          >
-                            {t.admin.actions.hide}
-                          </Button>
-                        )}
-                        {wish.status !== "deleted" && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={busy}
-                            onClick={() =>
-                              setConfirmAction({
-                                kind: "wish",
-                                wishId: wish.id,
-                                action: "delete",
-                              })
-                            }
-                          >
-                            {t.admin.actions.delete}
-                          </Button>
-                        )}
-                      </div>
-                    </Card>
-                  );
-                })}
+                {mod.wishes.map((wish) => (
+                  <AdminWishCard
+                    key={wish.id}
+                    wish={wish}
+                    busy={mod.busyWishId === wish.id}
+                    onApprove={(id) => void mod.moderateWish(id, "approve")}
+                    onRequestDestructive={(wishId, action) =>
+                      setConfirmAction({ kind: "wish", wishId, action })
+                    }
+                  />
+                ))}
               </div>
             )
           ) : mod.reports.length === 0 ? (
@@ -292,86 +174,17 @@ export function AdminDashboardView() {
             </Card>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
-              {mod.reports.map(({ wish, reports }) => {
-                const busy = mod.busyWishId === wish.id;
-                return (
-                  <Card
-                    key={wish.id}
-                    as="article"
-                    className="flex flex-col justify-between gap-4 border border-border"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <h2 className="font-heading text-lg font-bold text-ink">
-                          {wish.title}
-                        </h2>
-                        <span className="shrink-0 rounded bg-page px-2 py-0.5 text-xs font-semibold text-error">
-                          {reports.length} {t.admin.reportCountLabel}
-                        </span>
-                      </div>
-
-                      <p className="whitespace-pre-line text-sm text-ink">
-                        {wish.message}
-                      </p>
-
-                      {renderWishMeta(wish)}
-
-                      <ul className="space-y-1.5 rounded-[var(--radius-control)] border border-error/30 bg-page/70 p-3 text-xs text-ink">
-                        {reports.map((rep) => (
-                          <li key={rep.id}>
-                            <span className="font-semibold text-error">
-                              {t.admin.reportReasonPrefix}:{" "}
-                              {t.report.reasons[rep.reason]}
-                            </span>
-                            {rep.details ? ` — ${rep.details}` : ""}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        disabled={busy}
-                        onClick={() =>
-                          void mod.moderateReports(wish.id, "retain")
-                        }
-                      >
-                        {t.admin.actions.retain}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={busy}
-                        onClick={() =>
-                          setConfirmAction({
-                            kind: "report",
-                            wishId: wish.id,
-                            action: "hide",
-                          })
-                        }
-                      >
-                        {t.admin.actions.hide}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() =>
-                          setConfirmAction({
-                            kind: "report",
-                            wishId: wish.id,
-                            action: "delete",
-                          })
-                        }
-                      >
-                        {t.admin.actions.delete}
-                      </Button>
-                    </div>
-                  </Card>
-                );
-              })}
+              {mod.reports.map((group) => (
+                <AdminReportCard
+                  key={group.wish.id}
+                  group={group}
+                  busy={mod.busyWishId === group.wish.id}
+                  onRetain={(id) => void mod.moderateReports(id, "retain")}
+                  onRequestDestructive={(wishId, action) =>
+                    setConfirmAction({ kind: "report", wishId, action })
+                  }
+                />
+              ))}
             </div>
           )}
 

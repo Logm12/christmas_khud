@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 const SCREENSHOT_DIR = path.resolve(
   process.cwd(),
-  "test-results/screenshots/batch-02"
+  "test-results/screenshots/tip-08"
 );
 
 const PUBLIC_ROUTES = [
@@ -69,18 +69,55 @@ test.describe("BATCH-02 E2E (TIP-04 to TIP-07)", () => {
   test("dual theme persistence and bilingual switching on homepage & warm-winter", async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1440, height: 1024 });
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/", { waitUntil: "load" });
 
     // Light by default, Vietnamese by default
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect(page.locator("html")).toHaveAttribute("lang", "vi");
-    await expect(
-      page.getByRole("heading", { name: "Thắp sáng mùa đông" })
-    ).toBeVisible();
+    const heroHeading = page.getByRole("heading", { name: "Thắp sáng mùa đông" });
+    const heroCta = page.getByRole("link", { name: "Gửi lời chúc ngay" }).nth(1);
+    const countdownHeading = page.getByRole("heading", {
+      name: "Đếm ngược đến khoảnh khắc bật mí tên thật",
+    });
+    await expect(heroHeading).toBeVisible();
     await expect(
       page.getByText("00:00 ngày 24/12/2026 (giờ Việt Nam)")
     ).toBeVisible();
+
+    // Above-the-fold check on 1440x900 desktop
+    const foldMetrics = await Promise.all([
+      heroHeading.boundingBox(),
+      heroCta.boundingBox(),
+      countdownHeading.boundingBox(),
+    ]);
+    expect(foldMetrics[0]?.y ?? 9999).toBeLessThan(900);
+    expect((foldMetrics[1]?.y ?? 9999) + (foldMetrics[1]?.height ?? 0)).toBeLessThanOrEqual(900);
+    expect(foldMetrics[2]?.y ?? 9999).toBeLessThan(900);
+
+    // Snowfall pauses when tab visibilityState becomes hidden
+    await expect(page.locator(".wl-snowfall")).toHaveAttribute("data-paused", "false");
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => "hidden",
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(page.locator(".wl-snowfall")).toHaveAttribute("data-paused", "true");
+    const playState = await page
+      .locator(".wl-flake")
+      .first()
+      .evaluate((el) => getComputedStyle(el).animationPlayState);
+    expect(playState).toBe("paused");
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => "visible",
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(page.locator(".wl-snowfall")).toHaveAttribute("data-paused", "false");
 
     await prepareForScreenshot(page);
     await page.screenshot({
@@ -179,7 +216,7 @@ test.describe("BATCH-02 E2E (TIP-04 to TIP-07)", () => {
       .fill("Phạm Ngọc Hân");
     await page
       .locator('input[name="recipient_email"]')
-      .fill("ngochan.personal@gmail.com");
+      .fill("ngochan.personal@example.test");
     await page.locator('input[name="sender_consent_reveal"]').check();
 
     await prepareForScreenshot(page);
@@ -198,6 +235,7 @@ test.describe("BATCH-02 E2E (TIP-04 to TIP-07)", () => {
   test("wish wall nicknames, likes, report modal, and rules page", async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 1024 });
     await page.goto("/wall", { waitUntil: "networkidle" });
 

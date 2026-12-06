@@ -54,7 +54,7 @@ export function SiteHeader() {
         </div>
 
         {/* Desktop (xl+) — matches Hi-Fi 3-column header band */}
-        <div className="hidden min-h-[112px] grid-cols-[1fr_auto_1fr] items-center gap-4 py-4 xl:grid">
+        <div className="hidden min-h-[88px] grid-cols-[1fr_auto_1fr] items-center gap-4 py-3 xl:grid">
           <nav
             aria-label={t.nav.primaryLabel}
             className="flex flex-wrap items-center gap-2.5"

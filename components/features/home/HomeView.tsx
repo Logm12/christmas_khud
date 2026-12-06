@@ -19,14 +19,14 @@ export function HomeView() {
     <div className="wl-grid-paper flex flex-1 flex-col">
       <div className="overflow-hidden">
         <Container className="flex justify-center">
-          <GarlandDecor className="-mt-2 w-full max-w-2xl sm:-mt-4" />
+          <GarlandDecor className="w-full max-w-2xl" />
         </Container>
       </div>
 
-      <section className="py-6 sm:py-10 lg:py-12">
-        <Container className="space-y-10">
+      <section className="py-3 sm:py-6 lg:py-8">
+        <Container className="space-y-6 lg:space-y-8">
           {/* Hero — aligned with Hi-Fi S01 (p.36 desktop & p.10 mobile) */}
-          <div className="grid items-center gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
+          <div className="grid items-center gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10">
             <div className="space-y-6 text-center lg:text-left">
               <div className="space-y-4">
                 <h1 className="font-heading text-4xl font-black leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-6xl">
@@ -69,7 +69,8 @@ export function HomeView() {
                 width={ASSETS.illustrations.postboxLetter.width}
                 height={ASSETS.illustrations.postboxLetter.height}
                 priority
-                className="h-auto w-72 max-w-full select-none object-contain sm:w-96 lg:w-[28rem]"
+                sizes="(max-width: 640px) 256px, (max-width: 1024px) 320px, 384px"
+                className="wl-decor-lift h-auto w-64 max-w-full select-none object-contain sm:w-80 lg:w-96"
               />
             </div>
           </div>

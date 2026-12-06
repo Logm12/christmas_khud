@@ -58,7 +58,8 @@ export function SendWishView() {
                 width={ASSETS.illustrations.postboxLetter.width}
                 height={ASSETS.illustrations.postboxLetter.height}
                 priority
-                className="h-auto w-60 max-w-full select-none object-contain sm:w-72 lg:w-80"
+                sizes="(max-width: 1024px) 70vw, 320px"
+                className="wl-decor-lift h-auto w-56 max-w-full select-none object-contain sm:w-72 lg:w-80"
               />
             </div>
 

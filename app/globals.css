@@ -109,17 +109,22 @@
   content: "";
   position: absolute;
   inset: 0;
-  background-image: url("/assets/backgrounds/grid-paper.png");
-  background-size: 185px 160px;
-  background-repeat: repeat;
-  opacity: 0.12;
+  background-image:
+    linear-gradient(to right, rgb(148 35 71 / 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(148 35 71 / 0.065) 1px, transparent 1px);
+  background-size: 24px 24px;
   pointer-events: none;
   z-index: -1;
 }
 
 :root[data-theme="dark"] .wl-grid-paper::before {
-  opacity: 0.06;
-  filter: invert(1);
+  background-image:
+    linear-gradient(to right, rgb(172 204 182 / 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(172 204 182 / 0.07) 1px, transparent 1px);
+}
+
+:root[data-theme="dark"] .wl-decor-lift {
+  filter: drop-shadow(0 0 10px rgb(255 210 184 / 0.24)) brightness(1.08);
 }
 
 .wl-flake {

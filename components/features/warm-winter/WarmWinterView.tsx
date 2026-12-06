@@ -15,14 +15,14 @@ export function WarmWinterView() {
   const donation = config?.donation;
 
   return (
-    <div className="wl-grid-paper flex flex-1 flex-col pb-16">
+    <div className="wl-grid-paper flex flex-1 flex-col pb-12 sm:pb-16">
       <div className="overflow-hidden">
         <Container className="flex justify-center">
-          <GarlandDecor className="-mt-2 w-full max-w-2xl sm:-mt-4" />
+          <GarlandDecor className="w-full max-w-2xl" />
         </Container>
       </div>
 
-      <Container className="max-w-3xl space-y-10 pt-6 sm:space-y-12 sm:pt-10">
+      <Container className="max-w-3xl space-y-8 pt-4 sm:space-y-10 sm:pt-6">
         <header className="space-y-2 text-center">
           <h1 className="font-heading text-3xl font-black text-ink sm:text-5xl">
             {t.warmWinter.pageTitle}
@@ -39,7 +39,7 @@ export function WarmWinterView() {
               {t.warmWinter.scene1Title}
             </h2>
             <div className="pt-1">
-              <ButtonLink href="/send" variant="primary">
+              <ButtonLink href="#scene-connection" variant="primary">
                 {t.warmWinter.scene1Cta}
               </ButtonLink>
             </div>
@@ -49,6 +49,7 @@ export function WarmWinterView() {
         {/* Scene 02 — Kết nối */}
         <Reveal delay={0.05}>
           <Card
+            id="scene-connection"
             as="section"
             className="grid items-center gap-6 border border-border bg-page sm:grid-cols-[1.2fr_0.8fr]"
           >
@@ -69,7 +70,8 @@ export function WarmWinterView() {
                 alt=""
                 width={ASSETS.illustrations.snowCatsGroup.width}
                 height={ASSETS.illustrations.snowCatsGroup.height}
-                className="h-auto w-52 max-w-full select-none object-contain"
+                sizes="(max-width: 640px) 60vw, 224px"
+                className="wl-decor-lift h-auto w-52 max-w-full select-none object-contain"
               />
             </div>
           </Card>

@@ -83,7 +83,8 @@ export function ReportModal({ wish, onClose }: ReportModalProps) {
             alt=""
             width={ASSETS.illustrations.reportReceived.width}
             height={ASSETS.illustrations.reportReceived.height}
-            className="h-auto w-28 select-none object-contain"
+            sizes="112px"
+            className="wl-decor-lift h-auto w-28 select-none object-contain"
           />
           <h3 className="font-heading text-lg font-bold text-ink">
             {t.report.successTitle}
