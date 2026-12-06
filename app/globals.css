@@ -1,26 +1,104 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * VNU-IS Winter Lights 2026 — Design Tokens
+ * Spacing follows Tailwind's 4px base scale: 1=4px, 2=8px, 3=12px, 4=16px, 6=24px.
+ */
+@theme {
+  --color-page: #FFFAF8;
+  --color-card: #F5DDE5;
+  --color-card-strong: #EBC6D1;
+  --color-header: #EED8DD;
+  --color-ink: #392437;
+  --color-ink-muted: #6B4F63;
+  --color-primary: #942347;
+  --color-primary-hover: #7C1D3B;
+  --color-primary-soft: #D9A3B4;
+  --color-festive: #FFD2B8;
+  --color-border: #E4C3CE;
+  --color-error: #B42318;
+  --color-success: #2F5D3A;
+  --color-snow: #D8A7B6;
+  --radius-control: 0.75rem;
+  --radius-card: 1.25rem;
+  --shadow-card: 0 1px 2px rgb(57 36 55 / 0.06);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-montserrat), system-ui, -apple-system, "Segoe UI",
+    Roboto, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.wl-grid-paper {
+  position: relative;
+  isolation: isolate;
+}
+
+.wl-grid-paper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("/assets/backgrounds/grid-paper.png");
+  background-size: 185px 160px;
+  background-repeat: repeat;
+  opacity: 0.12;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.wl-flake {
+  position: absolute;
+  top: -5vh;
+  left: var(--left);
+  width: var(--size);
+  height: var(--size);
+  opacity: var(--opacity);
+  background-color: var(--color-snow);
+  mask: url("/assets/icons/snowflake.svg") center / contain no-repeat;
+  -webkit-mask: url("/assets/icons/snowflake.svg") center / contain no-repeat;
+  animation: wl-snow-fall var(--duration) linear var(--delay) infinite;
+  will-change: transform;
+}
+
+.wl-snowfall[data-paused="true"] .wl-flake {
+  animation-play-state: paused;
+}
+
+@keyframes wl-snow-fall {
+  from {
+    transform: translate3d(0, -5vh, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(var(--drift), 110vh, 0) rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-snowfall {
+    display: none;
+  }
 }

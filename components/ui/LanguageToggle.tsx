@@ -7,7 +7,7 @@ export function LanguageToggle() {
 
   return (
     <div
-      className="inline-flex items-center rounded-md border border-neutral-300 bg-white p-0.5 text-sm dark:border-neutral-700 dark:bg-neutral-900"
+      className="inline-flex items-center rounded-[var(--radius-control)] border border-border bg-page p-0.5 text-xs"
       role="group"
       aria-label={t.common.languageLabel}
     >
@@ -15,10 +15,10 @@ export function LanguageToggle() {
         type="button"
         onClick={() => setLocale("vi")}
         aria-pressed={locale === "vi"}
-        className={`rounded px-2.5 py-1 font-medium transition-colors ${
+        className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[calc(var(--radius-control)-2px)] px-3 font-semibold transition-colors ${
           locale === "vi"
-            ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
-            : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
+            ? "bg-primary text-white"
+            : "text-ink-muted hover:text-ink"
         }`}
       >
         {t.common.switchToVi}
@@ -27,10 +27,10 @@ export function LanguageToggle() {
         type="button"
         onClick={() => setLocale("en")}
         aria-pressed={locale === "en"}
-        className={`rounded px-2.5 py-1 font-medium transition-colors ${
+        className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[calc(var(--radius-control)-2px)] px-3 font-semibold transition-colors ${
           locale === "en"
-            ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
-            : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
+            ? "bg-primary text-white"
+            : "text-ink-muted hover:text-ink"
         }`}
       >
         {t.common.switchToEn}
