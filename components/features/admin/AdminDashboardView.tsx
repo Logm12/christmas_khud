@@ -1,0 +1,239 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Container } from "@/components/layout/Container";
+import { useLanguage } from "@/components/providers/LanguageProvider";
+import { Button, Card, ErrorState, Modal, Skeleton } from "@/components/ui";
+import {
+  getLocalizedApiErrorMessage,
+  type AdminReportModerationAction,
+  type AdminWishModerationAction,
+  type WishId,
+} from "@/shared/contracts";
+import { AdminHeader } from "./AdminHeader";
+import { AdminReportCard } from "./AdminReportCard";
+import { AdminWishCard } from "./AdminWishCard";
+import {
+  useAdminModeration,
+  type AdminWishFilter,
+} from "./useAdminModeration";
+import { useAdminSession } from "./useAdminSession";
+
+const WISH_FILTERS: readonly AdminWishFilter[] = [
+  "pending",
+  "approved",
+  "hidden",
+  "rejected",
+];
+
+type PendingDestructiveAction =
+  | {
+      kind: "wish";
+      wishId: WishId;
+      action: Extract<AdminWishModerationAction, "reject" | "hide" | "delete">;
+    }
+  | {
+      kind: "report";
+      wishId: WishId;
+      action: Extract<AdminReportModerationAction, "hide" | "delete">;
+    };
+
+export function AdminDashboardView() {
+  const router = useRouter();
+  const { locale, t } = useLanguage();
+  const session = useAdminSession();
+  const mod = useAdminModeration(session.authenticated);
+
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [confirmAction, setConfirmAction] =
+    useState<PendingDestructiveAction | null>(null);
+
+  useEffect(() => {
+    if (!session.loading && !session.authenticated) {
+      router.replace("/admin/login");
+    }
+  }, [router, session.authenticated, session.loading]);
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    await session.logout();
+    router.replace("/admin/login");
+  };
+
+  if (session.loading || !session.authenticated) {
+    return (
+      <>
+        <AdminHeader />
+        <main className="flex-1 py-10">
+          <Container className="space-y-4">
+            <Skeleton className="h-9 w-64" />
+            <Skeleton className="h-32 w-full" />
+          </Container>
+        </main>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <AdminHeader
+        authenticated={session.authenticated}
+        loggingOut={loggingOut}
+        onLogout={() => void handleLogout()}
+      />
+
+      <main className="flex-1 py-8 sm:py-10">
+        <Container className="space-y-6">
+          <h1 className="font-heading text-3xl font-black text-ink sm:text-4xl">
+            {t.admin.dashboardTitle}
+          </h1>
+
+          {/* Primary segmented tabs */}
+          <div
+            role="tablist"
+            aria-label={t.admin.dashboardTitle}
+            className="inline-flex rounded-[var(--radius-control)] border border-border bg-card p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mod.tab === "wishes"}
+              onClick={() => mod.setTab("wishes")}
+              className={`min-h-11 cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-4 text-sm font-semibold transition-colors ${
+                mod.tab === "wishes"
+                  ? "bg-primary text-on-primary"
+                  : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              {t.admin.tabWishes}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mod.tab === "reports"}
+              onClick={() => mod.setTab("reports")}
+              className={`min-h-11 cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-4 text-sm font-semibold transition-colors ${
+                mod.tab === "reports"
+                  ? "bg-primary text-on-primary"
+                  : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              {t.admin.tabReports}
+            </button>
+          </div>
+
+          {mod.tab === "wishes" ? (
+            <div className="flex flex-wrap gap-2">
+              {WISH_FILTERS.map((status) => (
+                <Button
+                  key={status}
+                  size="sm"
+                  variant={mod.statusFilter === status ? "primary" : "secondary"}
+                  onClick={() => mod.setStatusFilter(status)}
+                >
+                  {t.admin.statusLabels[status]}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+
+          {mod.loading ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <Skeleton className="h-52 w-full rounded-[var(--radius-card)]" />
+              <Skeleton className="h-52 w-full rounded-[var(--radius-card)]" />
+            </div>
+          ) : mod.error ? (
+            <ErrorState
+              description={getLocalizedApiErrorMessage(mod.error, locale)}
+              onRetry={() => void mod.refresh()}
+            />
+          ) : mod.tab === "wishes" ? (
+            mod.wishes.length === 0 ? (
+              <Card className="border border-border bg-page py-10 text-center text-sm text-ink-muted">
+                {t.admin.emptyWishes}
+              </Card>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2">
+                {mod.wishes.map((wish) => (
+                  <AdminWishCard
+                    key={wish.id}
+                    wish={wish}
+                    busy={mod.busyWishId === wish.id}
+                    onApprove={(id) => void mod.moderateWish(id, "approve")}
+                    onResendConsent={(id) => void mod.resendConsent(id)}
+                    onRequestDestructive={(wishId, action) =>
+                      setConfirmAction({ kind: "wish", wishId, action })
+                    }
+                  />
+                ))}
+              </div>
+            )
+          ) : mod.reports.length === 0 ? (
+            <Card className="border border-border bg-page py-10 text-center text-sm text-ink-muted">
+              {t.admin.emptyReports}
+            </Card>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {mod.reports.map((group) => (
+                <AdminReportCard
+                  key={group.wish.id}
+                  group={group}
+                  busy={mod.busyWishId === group.wish.id}
+                  onRetain={(id) => void mod.moderateReports(id, "retain")}
+                  onRequestDestructive={(wishId, action) =>
+                    setConfirmAction({ kind: "report", wishId, action })
+                  }
+                />
+              ))}
+            </div>
+          )}
+
+          {mod.hasMore ? (
+            <div className="flex justify-center pt-2">
+              <Button
+                variant="secondary"
+                loading={mod.loadingMore}
+                onClick={() => void mod.loadMore()}
+              >
+                {t.admin.loadMore}
+              </Button>
+            </div>
+          ) : null}
+        </Container>
+      </main>
+
+      <Modal
+        open={confirmAction !== null}
+        onClose={() => setConfirmAction(null)}
+        title={t.admin.confirmTitle}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmAction(null)}>
+              {t.admin.confirmCancel}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (!confirmAction) return;
+                const pending = confirmAction;
+                setConfirmAction(null);
+                if (pending.kind === "wish") {
+                  void mod.moderateWish(pending.wishId, pending.action);
+                } else {
+                  void mod.moderateReports(pending.wishId, pending.action);
+                }
+              }}
+            >
+              {t.admin.confirmSubmit}
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {confirmAction ? t.admin.confirmBody[confirmAction.action] : null}
+        </p>
+      </Modal>
+    </>
+  );
+}

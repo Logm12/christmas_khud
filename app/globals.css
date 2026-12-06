@@ -1,26 +1,161 @@
 @import "tailwindcss";
 
+/*
+ * VNU-IS Winter Lights 2026 — Dual Theme Design Tokens
+ * Light: Moodboard "02 / LIGHT — Thiệp nhỏ, lời ấm"
+ * Dark:  Moodboard "01 / DARK — Đêm xanh, đèn ấm"
+ * Spacing follows Tailwind's 4px base scale: 1=4px, 2=8px, 3=12px, 4=16px, 6=24px.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --wl-page: #FFFAF8;
+  --wl-card: #F5DDE5;
+  --wl-card-strong: #EBC6D1;
+  --wl-header: #EED8DD;
+  --wl-ink: #392437;
+  --wl-ink-muted: #6B4F63;
+  --wl-primary: #942347;
+  --wl-primary-hover: #7C1D3B;
+  --wl-primary-soft: #D9A3B4;
+  --wl-on-primary: #FFFFFF;
+  --wl-accent: #942347;
+  --wl-accent-hover: #7C1D3B;
+  --wl-festive: #FFD2B8;
+  --wl-border: #E4C3CE;
+  --wl-error: #B42318;
+  --wl-success: #2F5D3A;
+  --wl-snow: #D8A7B6;
+}
+
+:root[data-theme="dark"] {
+  --wl-page: #10271F;
+  --wl-card: #1C4033;
+  --wl-card-strong: #255242;
+  --wl-header: #163329;
+  --wl-ink: #FFF4DF;
+  --wl-ink-muted: #ACCCB6;
+  --wl-primary: #6F191E;
+  --wl-primary-hover: #8A2228;
+  --wl-primary-soft: #4A2A2D;
+  --wl-on-primary: #FFF4DF;
+  --wl-accent: #FFD2B8;
+  --wl-accent-hover: #FFE3D1;
+  --wl-festive: #FFD2B8;
+  --wl-border: #2E5C4B;
+  --wl-error: #F9958B;
+  --wl-success: #8FD4A4;
+  --wl-snow: #ACCCB6;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-page: var(--wl-page);
+  --color-card: var(--wl-card);
+  --color-card-strong: var(--wl-card-strong);
+  --color-header: var(--wl-header);
+  --color-ink: var(--wl-ink);
+  --color-ink-muted: var(--wl-ink-muted);
+  --color-primary: var(--wl-primary);
+  --color-primary-hover: var(--wl-primary-hover);
+  --color-primary-soft: var(--wl-primary-soft);
+  --color-on-primary: var(--wl-on-primary);
+  --color-accent: var(--wl-accent);
+  --color-accent-hover: var(--wl-accent-hover);
+  --color-festive: var(--wl-festive);
+  --color-border: var(--wl-border);
+  --color-error: var(--wl-error);
+  --color-success: var(--wl-success);
+  --color-snow: var(--wl-snow);
+  --radius-control: 0.75rem;
+  --radius-card: 1.25rem;
+  --shadow-card: 0 1px 2px rgb(16 39 31 / 0.08);
+  --font-heading: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-montserrat), system-ui, -apple-system, "Segoe UI",
+    Roboto, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.wl-grid-paper {
+  position: relative;
+  isolation: isolate;
+}
+
+.wl-grid-paper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgb(148 35 71 / 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(148 35 71 / 0.065) 1px, transparent 1px);
+  background-size: 24px 24px;
+  pointer-events: none;
+  z-index: -1;
+}
+
+:root[data-theme="dark"] .wl-grid-paper::before {
+  background-image:
+    linear-gradient(to right, rgb(172 204 182 / 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(172 204 182 / 0.07) 1px, transparent 1px);
+}
+
+:root[data-theme="dark"] .wl-decor-lift {
+  filter: drop-shadow(0 0 10px rgb(255 210 184 / 0.24)) brightness(1.08);
+}
+
+.wl-flake {
+  position: absolute;
+  top: -5vh;
+  left: var(--left);
+  width: var(--size);
+  height: var(--size);
+  opacity: var(--opacity);
+  background-color: var(--color-snow);
+  mask: url("/assets/icons/snowflake.svg") center / contain no-repeat;
+  -webkit-mask: url("/assets/icons/snowflake.svg") center / contain no-repeat;
+  animation: wl-snow-fall var(--duration) linear var(--delay) infinite;
+  will-change: transform;
+}
+
+.wl-snowfall[data-paused="true"] .wl-flake {
+  animation-play-state: paused;
+}
+
+@keyframes wl-snow-fall {
+  from {
+    transform: translate3d(0, -5vh, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(var(--drift), 110vh, 0) rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-snowfall {
+    display: none;
+  }
 }

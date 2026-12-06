@@ -5,10 +5,16 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
+    clearMocks: true,
+    restoreMocks: true,
   },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "."),
+      "@": path.resolve(import.meta.dirname, "."),
+      "server-only": path.resolve(
+        import.meta.dirname,
+        "tests/mocks/server-only.ts",
+      ),
     },
   },
 });
