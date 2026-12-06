@@ -118,7 +118,7 @@ test.describe("TIP-03 layout, snowfall, a11y, and screenshots", () => {
     await page.getByRole("button", { name: "EN", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(
-      page.getByRole("link", { name: "Wish wall" })
+      page.getByRole("link", { name: "Wish wall", exact: true })
     ).toBeVisible();
   });
 });

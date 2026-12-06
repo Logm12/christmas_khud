@@ -16,6 +16,7 @@ export function GarlandDecor({ className = "" }: GarlandDecorProps) {
         alt=""
         width={ASSETS.decor.garlandOrnaments.width}
         height={ASSETS.decor.garlandOrnaments.height}
+        loading="eager"
         className="h-auto w-full object-contain"
       />
     </div>
