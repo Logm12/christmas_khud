@@ -6,6 +6,7 @@ import {
   setClockForTesting,
 } from "@/lib/server/clock";
 import { assertValidOrigin } from "@/lib/server/csrf";
+import { normalizeSupabaseUrl } from "@/lib/server/env";
 import { hashCanonicalPayload } from "@/lib/server/hash";
 import {
   checkTextModeration,
@@ -188,5 +189,18 @@ describe("cursor encoding, canonical hash, and CSRF origin", () => {
         }),
       ),
     ).toThrow();
+  });
+
+  it("normalizes SUPABASE_URL stripping accidental /rest/v1/ suffix", () => {
+    expect(
+      normalizeSupabaseUrl("https://abc123.supabase.co/rest/v1/"),
+    ).toBe("https://abc123.supabase.co");
+    expect(normalizeSupabaseUrl("https://abc123.supabase.co/rest/v1")).toBe(
+      "https://abc123.supabase.co",
+    );
+    expect(normalizeSupabaseUrl("https://abc123.supabase.co/")).toBe(
+      "https://abc123.supabase.co",
+    );
+    expect(normalizeSupabaseUrl("")).toBe("");
   });
 });

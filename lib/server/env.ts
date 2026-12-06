@@ -66,6 +66,18 @@ function requireSecret(
   return devFallback;
 }
 
+export function normalizeSupabaseUrl(value: string | undefined): string {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    // Strip accidental "/rest/v1" suffix copied from Supabase Data API settings
+    return parsed.origin;
+  } catch {
+    return trimmed.replace(/\/rest\/v1\/?$/i, "").replace(/\/+$/, "");
+  }
+}
+
 export function getServerEnv(): ServerEnv {
   const nodeEnv = process.env.NODE_ENV ?? "development";
   const isProduction = nodeEnv === "production";
@@ -87,7 +99,7 @@ export function getServerEnv(): ServerEnv {
   return {
     nodeEnv,
     isProduction,
-    supabaseUrl: process.env.SUPABASE_URL?.trim() ?? "",
+    supabaseUrl: normalizeSupabaseUrl(process.env.SUPABASE_URL),
     supabaseAnonKey: process.env.SUPABASE_ANON_KEY?.trim() ?? "",
     supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? "",
     cookieSecret: requireSecret(
