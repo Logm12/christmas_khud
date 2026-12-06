@@ -103,6 +103,7 @@ Vì hạ tầng chính thức (GitHub org/repo owner, Supabase & Vercel Staging/
 
 ## 6. Tài liệu đính kèm
 
+- [SYSTEM_ARCHITECTURE.md](./SYSTEM_ARCHITECTURE.md) — Sơ đồ kiến trúc tổng thể, ERD cơ sở dữ liệu, sequence diagram (luồng reveal & moderation), state machine và bảng phòng thủ bảo mật.
 - [ADMIN_RUNBOOK.md](./ADMIN_RUNBOOK.md) — Hướng dẫn từng bước thiết lập Supabase (giao diện 2026), chạy migration, tạo/thu hồi admin, cấu hình Vercel Env Vars, bật QR và rollback.
 - [BACKEND_MASTERPLAN.md](./BACKEND_MASTERPLAN.md) — Kiến trúc tổng thể, phạm vi và checklist triển khai BE.
 - [`.env.example`](../.env.example) — Template đầy đủ biến môi trường (không chứa secret).
