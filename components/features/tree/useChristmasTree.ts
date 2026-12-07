@@ -53,13 +53,16 @@ export function useChristmasTree() {
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const hydratedRef = useRef(false);
+  const userModifiedRef = useRef(false);
   const dragSnapshotRecordedRef = useRef(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const savedTree = loadTreeState();
       const savedGame = loadGameProgress();
-      setEditor(createInitialTreeEditorState(savedTree));
+      if (!userModifiedRef.current) {
+        setEditor(createInitialTreeEditorState(savedTree));
+      }
       setUnlockedIds(savedGame.unlockedOrnamentIds);
       hydratedRef.current = true;
     }, 0);
@@ -75,6 +78,7 @@ export function useChristmasTree() {
 
   const placeAt = useCallback(
     (catalogId: OrnamentCatalogId, point: TreePoint) => {
+      userModifiedRef.current = true;
       setEditor((prev) => {
         const result = placeOrnament(prev, catalogId, point, unlockedIds);
         if (result.limitReached) {

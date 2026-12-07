@@ -15,6 +15,7 @@ export function GarlandDecor({ className = "" }: GarlandDecorProps) {
   return (
     <div
       aria-hidden="true"
+      data-testid="wl-garland"
       className={`pointer-events-none w-full overflow-hidden select-none ${className}`}
     >
       <svg

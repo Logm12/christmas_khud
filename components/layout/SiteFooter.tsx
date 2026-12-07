@@ -20,12 +20,26 @@ export function SiteFooter() {
         </div>
 
         <div className="flex flex-col gap-2 sm:items-end">
-          <Link
-            href="/rules"
-            className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline"
-          >
-            {t.nav.rulesFull}
-          </Link>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <Link
+              href="/christmas-tree"
+              className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline"
+            >
+              {t.nav.christmasTree}
+            </Link>
+            <Link
+              href="/gift-hunt"
+              className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline"
+            >
+              {t.nav.giftHunt}
+            </Link>
+            <Link
+              href="/rules"
+              className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline"
+            >
+              {t.nav.rulesFull}
+            </Link>
+          </div>
           <p className="text-xs text-ink-muted">
             {t.footer.credits}{" "}
             <a

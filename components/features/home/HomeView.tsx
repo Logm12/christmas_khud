@@ -74,6 +74,51 @@ export function HomeView() {
           {/* Server-synced countdown */}
           <CountdownTimer campaign={campaign} />
 
+          {/* Compact Christmas Activities */}
+          <Reveal>
+            <section aria-labelledby="home-activities-heading" className="space-y-3">
+              <h2
+                id="home-activities-heading"
+                className="font-heading text-xl font-bold text-ink sm:text-2xl"
+              >
+                {t.home.activitiesTitle}
+              </h2>
+              <div className="grid gap-4 md:grid-cols-2">
+                <Card className="flex flex-col justify-between gap-4 border border-border">
+                  <div className="space-y-1.5">
+                    <h3 className="font-heading text-lg font-bold text-ink">
+                      {t.home.treeCardTitle}
+                    </h3>
+                    <p className="text-sm text-ink-muted">
+                      {t.home.treeCardBody}
+                    </p>
+                  </div>
+                  <div>
+                    <ButtonLink href="/christmas-tree" variant="secondary">
+                      {t.home.treeCardCta}
+                    </ButtonLink>
+                  </div>
+                </Card>
+
+                <Card className="flex flex-col justify-between gap-4 border border-border bg-surface-soft/75">
+                  <div className="space-y-1.5">
+                    <h3 className="font-heading text-lg font-bold text-ink">
+                      {t.home.huntCardTitle}
+                    </h3>
+                    <p className="text-sm text-ink-muted">
+                      {t.home.huntCardBody}
+                    </p>
+                  </div>
+                  <div>
+                    <ButtonLink href="/gift-hunt" variant="primary">
+                      {t.home.huntCardCta}
+                    </ButtonLink>
+                  </div>
+                </Card>
+              </div>
+            </section>
+          </Reveal>
+
           {/* Warm Winter story entry */}
           <Reveal>
             <Card className="flex flex-col items-start justify-between gap-4 border border-border bg-page sm:flex-row sm:items-center">

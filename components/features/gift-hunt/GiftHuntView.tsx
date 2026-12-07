@@ -242,10 +242,6 @@ export function GiftHuntView() {
                   type="button"
                   disabled={game.round.phase !== "playing"}
                   aria-label={t.giftHunt.catchGiftLabel}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    game.catchGift(gift.id);
-                  }}
                   onClick={() => game.catchGift(gift.id)}
                   style={{
                     left: `${gift.xPercent}%`,
@@ -253,7 +249,7 @@ export function GiftHuntView() {
                     transform: "translate(-50%, -50%)",
                     touchAction: "manipulation",
                   }}
-                  className="absolute inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-full p-1 transition-transform hover:scale-105 active:scale-95"
+                  className="absolute inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-full p-1 motion-safe:transition-transform motion-safe:hover:scale-105 motion-safe:active:scale-95"
                 >
                   <GiftSvg variant={gift.variant} size={44} />
                 </button>

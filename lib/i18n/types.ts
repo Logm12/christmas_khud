@@ -27,6 +27,8 @@ export interface Dictionary {
   nav: {
     home: string;
     wall: string;
+    christmasTree: string;
+    giftHunt: string;
     send: string;
     sendCta: string;
     warmWinter: string;
@@ -79,6 +81,13 @@ export interface Dictionary {
     storyStripTitle: string;
     storyStripBody: string;
     storyStripCta: string;
+    activitiesTitle: string;
+    treeCardTitle: string;
+    treeCardBody: string;
+    treeCardCta: string;
+    huntCardTitle: string;
+    huntCardBody: string;
+    huntCardCta: string;
   };
   warmWinter: {
     pageTitle: string;

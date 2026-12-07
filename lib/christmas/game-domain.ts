@@ -77,23 +77,40 @@ export function calculateUnlockedOrnaments(
   };
 }
 
+const ACCESSIBLE_SLOTS: readonly { x: number; y: number }[] = [
+  { x: 18, y: 28 },
+  { x: 39, y: 28 },
+  { x: 61, y: 28 },
+  { x: 82, y: 28 },
+  { x: 18, y: 66 },
+  { x: 39, y: 66 },
+  { x: 61, y: 66 },
+  { x: 82, y: 66 },
+];
+
 function createSpawnedGift(
   mode: GameMode,
   slotIndex: number,
   rng: RngFn,
   idFactory: GiftIdFactory,
+  existingGifts: readonly ActiveGift[] = [],
 ): ActiveGift {
   const variant =
     GIFT_VARIANTS[Math.floor(rng() * GIFT_VARIANTS.length) % GIFT_VARIANTS.length]!;
   if (mode === "accessible") {
-    const columns = [18, 39, 61, 82];
-    const rows = [32, 62];
-    const xPercent = columns[slotIndex % columns.length]!;
-    const yPercent = rows[Math.floor(slotIndex / columns.length) % rows.length]!;
+    const freeSlot =
+      ACCESSIBLE_SLOTS.find(
+        (slot) =>
+          !existingGifts.some(
+            (g) =>
+              Math.abs(g.xPercent - slot.x) < 10 &&
+              Math.abs(g.yPercent - slot.y) < 10,
+          ),
+      ) ?? ACCESSIBLE_SLOTS[slotIndex % ACCESSIBLE_SLOTS.length]!;
     return {
       id: idFactory(),
-      xPercent,
-      yPercent,
+      xPercent: freeSlot.x,
+      yPercent: freeSlot.y,
       speedPerSec: 0,
       variant,
     };
@@ -131,7 +148,7 @@ export function startGameRound(
   const initialCount = mode === "accessible" ? 4 : 3;
   const gifts: ActiveGift[] = [];
   for (let i = 0; i < initialCount; i += 1) {
-    const gift = createSpawnedGift(mode, i, rng, idFactory);
+    const gift = createSpawnedGift(mode, i, rng, idFactory, gifts);
     gifts.push(
       mode === "standard"
         ? { ...gift, yPercent: 10 + i * 16 }
@@ -242,7 +259,13 @@ export function catchGiftById(
       };
     }
 
-    const replacement = createSpawnedGift("accessible", nextScore, rng, idFactory);
+    const replacement = createSpawnedGift(
+      "accessible",
+      nextScore,
+      rng,
+      idFactory,
+      remainingGifts,
+    );
     return {
       state: {
         ...state,

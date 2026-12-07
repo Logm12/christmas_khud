@@ -24,7 +24,7 @@ export function GiftSvg({
       height={size}
       viewBox="0 0 48 48"
       aria-hidden="true"
-      className="drop-shadow-sm"
+      className="pointer-events-none drop-shadow-sm"
     >
       {/* Bow */}
       <ellipse

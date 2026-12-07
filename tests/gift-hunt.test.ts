@@ -79,6 +79,8 @@ describe("Christmas Gift Hunt domain & storage", () => {
 
     let state = startGameRound("accessible", rng, idFactory);
     expect(state.remainingMs).toBeNull();
+    const slotKeys = new Set(state.gifts.map((g) => `${g.xPercent},${g.yPercent}`));
+    expect(slotKeys.size).toBe(4);
 
     for (let i = 0; i < ACCESSIBLE_TARGET_SCORE; i += 1) {
       const nextGift = state.gifts[0]!;
