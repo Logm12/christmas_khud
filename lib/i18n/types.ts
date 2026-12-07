@@ -252,6 +252,60 @@ export interface Dictionary {
     viewWall: string;
     backHome: string;
   };
+  tree: {
+    pageTitle: string;
+    subtitle: string;
+    backHome: string;
+    canvasLabel: string;
+    canopyHint: string;
+    countLabel: string;
+    limitReached: string;
+    topperLabel: string;
+    toppers: Record<"star" | "snowflake" | "bow", string>;
+    lightsOn: string;
+    lightsOff: string;
+    undo: string;
+    reset: string;
+    resetModalTitle: string;
+    resetModalBody: string;
+    resetConfirm: string;
+    resetCancel: string;
+    removeSelected: string;
+    exportPng: string;
+    exportSuccess: string;
+    exportError: string;
+    paletteTitle: string;
+    placeOnTree: string;
+    unlockSectionTitle: string;
+    lockedHint: string;
+    playToUnlockCta: string;
+    categories: Record<
+      "all" | "star" | "bauble" | "bell" | "ribbon" | "light" | "snow",
+      string
+    >;
+    ornaments: Record<
+      | "gold-star"
+      | "crimson-bauble"
+      | "frost-bauble"
+      | "pine-bauble"
+      | "golden-bell"
+      | "crimson-ribbon"
+      | "warm-light"
+      | "frost-snow"
+      | "aurora-snowflake"
+      | "velvet-gift-charm"
+      | "winter-lantern"
+      | "crystal-bell-chime",
+      string
+    >;
+    keyboardHint: string;
+    ctaSendTitle: string;
+    ctaSendBody: string;
+    ctaSendButton: string;
+    ctaHuntTitle: string;
+    ctaHuntBody: string;
+    ctaHuntButton: string;
+  };
   preview: {
     title: string;
     note: string;
