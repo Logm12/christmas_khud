@@ -16,11 +16,7 @@ export function WarmWinterView() {
 
   return (
     <div className="wl-grid-paper flex flex-1 flex-col pb-12 sm:pb-16">
-      <div className="overflow-hidden">
-        <Container className="flex justify-center">
-          <GarlandDecor className="w-full max-w-2xl" />
-        </Container>
-      </div>
+      <GarlandDecor />
 
       <Container className="max-w-3xl space-y-8 pt-4 sm:space-y-10 sm:pt-6">
         <header className="space-y-2 text-center">

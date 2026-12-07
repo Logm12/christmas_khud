@@ -22,15 +22,14 @@ import {
 import { ASSETS } from "@/lib/assets";
 
 const COLOR_SWATCHES = [
-  { name: "bg-page", hex: "#FFFAF8", className: "bg-page border border-border" },
-  { name: "bg-card", hex: "#F5DDE5", className: "bg-card" },
-  { name: "bg-card-strong", hex: "#EBC6D1", className: "bg-card-strong" },
-  { name: "bg-header", hex: "#EED8DD", className: "bg-header" },
-  { name: "text-ink", hex: "#392437", className: "bg-ink" },
-  { name: "bg-primary", hex: "#942347", className: "bg-primary" },
-  { name: "bg-festive", hex: "#FFD2B8", className: "bg-festive" },
+  { name: "bg-page", hex: "#F8FBFF", className: "bg-page border border-border" },
+  { name: "bg-card", hex: "#FFFFFF", className: "bg-card border border-border" },
+  { name: "bg-surface", hex: "#DCEAF5", className: "bg-surface" },
+  { name: "text-ink", hex: "#19334D", className: "bg-ink" },
+  { name: "text-accent", hex: "#34658A", className: "bg-accent" },
+  { name: "bg-pine", hex: "#21543D", className: "bg-pine" },
+  { name: "bg-primary", hex: "#A12635", className: "bg-primary" },
   { name: "text-error", hex: "#B42318", className: "bg-error" },
-  { name: "text-success", hex: "#2F5D3A", className: "bg-success" },
 ] as const;
 
 const ICON_ITEMS = Object.entries(ASSETS.icons);

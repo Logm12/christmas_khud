@@ -27,6 +27,8 @@ export interface Dictionary {
   nav: {
     home: string;
     wall: string;
+    christmasTree: string;
+    giftHunt: string;
     send: string;
     sendCta: string;
     warmWinter: string;
@@ -79,6 +81,13 @@ export interface Dictionary {
     storyStripTitle: string;
     storyStripBody: string;
     storyStripCta: string;
+    activitiesTitle: string;
+    treeCardTitle: string;
+    treeCardBody: string;
+    treeCardCta: string;
+    huntCardTitle: string;
+    huntCardBody: string;
+    huntCardCta: string;
   };
   warmWinter: {
     pageTitle: string;
@@ -251,6 +260,95 @@ export interface Dictionary {
     invalidBody: string;
     viewWall: string;
     backHome: string;
+  };
+  tree: {
+    pageTitle: string;
+    subtitle: string;
+    backHome: string;
+    canvasLabel: string;
+    canopyHint: string;
+    countLabel: string;
+    limitReached: string;
+    topperLabel: string;
+    toppers: Record<"star" | "snowflake" | "bow", string>;
+    lightsOn: string;
+    lightsOff: string;
+    undo: string;
+    reset: string;
+    resetModalTitle: string;
+    resetModalBody: string;
+    resetConfirm: string;
+    resetCancel: string;
+    removeSelected: string;
+    exportPng: string;
+    exportSuccess: string;
+    exportError: string;
+    paletteTitle: string;
+    placeOnTree: string;
+    unlockSectionTitle: string;
+    lockedHint: string;
+    playToUnlockCta: string;
+    categories: Record<
+      "all" | "star" | "bauble" | "bell" | "ribbon" | "light" | "snow",
+      string
+    >;
+    ornaments: Record<
+      | "gold-star"
+      | "crimson-bauble"
+      | "frost-bauble"
+      | "pine-bauble"
+      | "golden-bell"
+      | "crimson-ribbon"
+      | "warm-light"
+      | "frost-snow"
+      | "aurora-snowflake"
+      | "velvet-gift-charm"
+      | "winter-lantern"
+      | "crystal-bell-chime",
+      string
+    >;
+    keyboardHint: string;
+    ctaSendTitle: string;
+    ctaSendBody: string;
+    ctaSendButton: string;
+    ctaHuntTitle: string;
+    ctaHuntBody: string;
+    ctaHuntButton: string;
+  };
+  giftHunt: {
+    pageTitle: string;
+    subtitle: string;
+    backHome: string;
+    instructionsTitle: string;
+    instructionsBody: string;
+    modeStandardTitle: string;
+    modeStandardBody: string;
+    modeAccessibleTitle: string;
+    modeAccessibleBody: string;
+    reducedMotionNote: string;
+    startButton: string;
+    pauseButton: string;
+    resumeButton: string;
+    pausedHeading: string;
+    pausedBody: string;
+    scoreLabel: string;
+    bestScoreLabel: string;
+    timeLeftLabel: string;
+    untimedLabel: string;
+    catchGiftLabel: string;
+    keyboardCatchHint: string;
+    arenaLabel: string;
+    milestonesTitle: string;
+    milestoneScoreLabel: string;
+    unlockedBadge: string;
+    lockedBadge: string;
+    resultHeading: string;
+    resultScoreLine: string;
+    newlyUnlockedTitle: string;
+    noNewUnlockNote: string;
+    playAgain: string;
+    decorateTreeCta: string;
+    sendWishCta: string;
   };
   preview: {
     title: string;

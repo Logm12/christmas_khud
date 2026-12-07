@@ -57,7 +57,7 @@ export function SiteHeader() {
         <div className="hidden min-h-[88px] grid-cols-[1fr_auto_1fr] items-center gap-4 py-3 xl:grid">
           <nav
             aria-label={t.nav.primaryLabel}
-            className="flex flex-wrap items-center gap-2.5"
+            className="flex items-center gap-2"
           >
             {PUBLIC_NAV_ITEMS.map((item) => {
               const active = pathname === item.href;
@@ -66,7 +66,7 @@ export function SiteHeader() {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`inline-flex min-h-11 items-center rounded-[var(--radius-control)] border px-4 py-2 font-heading text-sm font-bold whitespace-nowrap transition-colors ${
+                  className={`inline-flex min-h-11 items-center rounded-[var(--radius-control)] border px-3 py-2 font-heading text-xs font-bold whitespace-nowrap transition-colors 2xl:px-4 2xl:text-sm ${
                     active
                       ? "border-accent bg-card text-accent"
                       : "border-border bg-page text-accent hover:bg-card/60"

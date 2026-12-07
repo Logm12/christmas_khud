@@ -58,6 +58,18 @@ export function MobileNav({ id, open, onClose }: MobileNavProps) {
               </Link>
             );
           })}
+          <Link
+            href="/rules"
+            onClick={onClose}
+            aria-current={pathname === "/rules" ? "page" : undefined}
+            className={`flex min-h-11 items-center rounded-[var(--radius-control)] border px-4 py-2 font-heading text-sm font-bold transition-colors ${
+              pathname === "/rules"
+                ? "border-accent bg-card text-accent"
+                : "border-border bg-page text-accent hover:bg-card/60"
+            }`}
+          >
+            {t.nav.rulesFull}
+          </Link>
           <div className="pt-2">
             <ButtonLink
               href={PRIMARY_CTA_HREF}
