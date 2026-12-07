@@ -17,11 +17,7 @@ export function HomeView() {
 
   return (
     <div className="wl-grid-paper flex flex-1 flex-col">
-      <div className="overflow-hidden">
-        <Container className="flex justify-center">
-          <GarlandDecor className="w-full max-w-2xl" />
-        </Container>
-      </div>
+      <GarlandDecor />
 
       <section className="py-3 sm:py-6 lg:py-8">
         <Container className="space-y-6 lg:space-y-8">

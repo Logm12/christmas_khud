@@ -2,33 +2,38 @@
 
 /*
  * VNU-IS Winter Lights 2026 — Dual Theme Design Tokens
- * Light: Moodboard "02 / LIGHT — Thiệp nhỏ, lời ấm"
- * Dark:  Moodboard "01 / DARK — Đêm xanh, đèn ấm"
+ * Light: Winter Wonderland ("#F8FBFF / #FFFFFF / #DCEAF5 / #19334D / #34658A / #21543D / #A12635")
+ * Dark:  Moodboard "01 / DARK — Đêm xanh, đèn ấm" (preserved)
  * Spacing follows Tailwind's 4px base scale: 1=4px, 2=8px, 3=12px, 4=16px, 6=24px.
  */
 :root {
-  --wl-page: #FFFAF8;
-  --wl-card: #F5DDE5;
-  --wl-card-strong: #EBC6D1;
-  --wl-header: #EED8DD;
-  --wl-ink: #392437;
-  --wl-ink-muted: #6B4F63;
-  --wl-primary: #942347;
-  --wl-primary-hover: #7C1D3B;
-  --wl-primary-soft: #D9A3B4;
+  --wl-page: #F8FBFF;
+  --wl-card: #FFFFFF;
+  --wl-surface: #DCEAF5;
+  --wl-surface-soft: #EBF3FA;
+  --wl-card-strong: #DCEAF5;
+  --wl-header: #DCEAF5;
+  --wl-ink: #19334D;
+  --wl-ink-muted: #3F5D7A;
+  --wl-primary: #A12635;
+  --wl-primary-hover: #841D2A;
+  --wl-primary-soft: #C77D86;
   --wl-on-primary: #FFFFFF;
-  --wl-accent: #942347;
-  --wl-accent-hover: #7C1D3B;
-  --wl-festive: #FFD2B8;
-  --wl-border: #E4C3CE;
+  --wl-accent: #34658A;
+  --wl-accent-hover: #254D6B;
+  --wl-pine: #21543D;
+  --wl-festive: #DCEAF5;
+  --wl-border: #BDD4E7;
   --wl-error: #B42318;
-  --wl-success: #2F5D3A;
-  --wl-snow: #D8A7B6;
+  --wl-success: #21543D;
+  --wl-snow: #9BC0DD;
 }
 
 :root[data-theme="dark"] {
   --wl-page: #10271F;
   --wl-card: #1C4033;
+  --wl-surface: #163329;
+  --wl-surface-soft: #224A3B;
   --wl-card-strong: #255242;
   --wl-header: #163329;
   --wl-ink: #FFF4DF;
@@ -39,6 +44,7 @@
   --wl-on-primary: #FFF4DF;
   --wl-accent: #FFD2B8;
   --wl-accent-hover: #FFE3D1;
+  --wl-pine: #2B6B4F;
   --wl-festive: #FFD2B8;
   --wl-border: #2E5C4B;
   --wl-error: #F9958B;
@@ -49,6 +55,8 @@
 @theme inline {
   --color-page: var(--wl-page);
   --color-card: var(--wl-card);
+  --color-surface: var(--wl-surface);
+  --color-surface-soft: var(--wl-surface-soft);
   --color-card-strong: var(--wl-card-strong);
   --color-header: var(--wl-header);
   --color-ink: var(--wl-ink);
@@ -59,6 +67,7 @@
   --color-on-primary: var(--wl-on-primary);
   --color-accent: var(--wl-accent);
   --color-accent-hover: var(--wl-accent-hover);
+  --color-pine: var(--wl-pine);
   --color-festive: var(--wl-festive);
   --color-border: var(--wl-border);
   --color-error: var(--wl-error);
@@ -66,7 +75,7 @@
   --color-snow: var(--wl-snow);
   --radius-control: 0.75rem;
   --radius-card: 1.25rem;
-  --shadow-card: 0 1px 2px rgb(16 39 31 / 0.08);
+  --shadow-card: 0 2px 10px rgb(25 51 77 / 0.07), 0 1px 2px rgb(25 51 77 / 0.05);
   --font-heading: var(--font-fraunces), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-montserrat), system-ui, -apple-system, "Segoe UI",
     Roboto, sans-serif;
@@ -110,8 +119,8 @@
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgb(148 35 71 / 0.065) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(148 35 71 / 0.065) 1px, transparent 1px);
+    linear-gradient(to right, rgb(52 101 138 / 0.075) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(52 101 138 / 0.075) 1px, transparent 1px);
   background-size: 24px 24px;
   pointer-events: none;
   z-index: -1;
@@ -154,8 +163,31 @@
   }
 }
 
+@keyframes wl-fairy-twinkle {
+  0%,
+  100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.wl-twinkle {
+  animation: wl-fairy-twinkle 2.6s ease-in-out infinite;
+}
+
+.wl-twinkle-delay {
+  animation: wl-fairy-twinkle 2.6s ease-in-out 1.3s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wl-snowfall {
     display: none;
+  }
+
+  .wl-twinkle,
+  .wl-twinkle-delay {
+    animation: none;
   }
 }
