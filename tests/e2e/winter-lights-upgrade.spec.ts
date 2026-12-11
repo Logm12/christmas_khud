@@ -131,7 +131,7 @@ test.describe("Winter Lights 2026 Upgrade — Responsive & E2E QA", () => {
       .locator("#m02-reflection-input")
       .fill("Mình sẽ quyên góp áo ấm và tham gia hoạt động tình nguyện.");
     await page
-      .getByRole("button", { name: /Lưu câu trả lời & nhận biên nhận M02/i })
+      .getByRole("button", { name: /Lưu câu trả lời & nhận biên nhận/i })
       .click();
     await expect(page.getByTestId("m02-receipt-card")).toBeVisible();
 
@@ -145,7 +145,7 @@ test.describe("Winter Lights 2026 Upgrade — Responsive & E2E QA", () => {
     await page
       .locator("#m04-reason")
       .fill("Lời chúc rất ấm áp và mang lại động lực trong mùa thi.");
-    await page.getByRole("button", { name: /Lưu ghi nhận M04/i }).click();
+    await page.getByRole("button", { name: /Lưu chia sẻ lời chúc yêu thích/i }).click();
     await expect(page.getByText(/Tiến độ nhiệm vụ: 2 \/ 3/)).toBeVisible();
 
     // 3. Submit evidence page: negative HEIC check + 3 valid PNG uploads + submit
