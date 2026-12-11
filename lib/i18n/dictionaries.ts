@@ -139,7 +139,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       bankNameLabel: "Ngân hàng",
       accountNumberLabel: "Số tài khoản (STK)",
       recipientUnitLabel: "Đơn vị tiếp nhận",
-      accountHolderLabel: "Chủ tài khoản",
+      accountHolderLabel: "Chủ số tài khoản",
       transferNoteLabel: "Nội dung chuyển khoản",
       officialSourceLabel: "Trang thông tin Đoàn Thanh niên",
       officialEmailLabel: "Email liên hệ",

@@ -303,7 +303,7 @@ export function createMockApiTransport(
                 recipient_unit: "Đoàn Thanh niên Trường Quốc tế — ĐHQGHN",
                 account_holder: "DOAN THANH NIEN TRUONG QUOC TE DHQGHN",
                 transfer_note:
-                  "UHMDA2026 - Họ và tên - Mã sinh viên (nếu có) - Chi đoàn (nếu có)",
+                  "UHMDA2026 - Họ và tên - Mã sinh viên (nếu có) - Chi Đoàn (Nếu có)",
                 official_source_url: "https://youth.isvnu.vn",
               }
             : {

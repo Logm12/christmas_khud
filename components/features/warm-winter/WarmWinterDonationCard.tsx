@@ -83,16 +83,16 @@ export function WarmWinterDonationCard({
 
   return (
     <div className="space-y-5">
-      <div className="grid items-start gap-6 sm:grid-cols-[auto_1fr]">
+      <div className="flex flex-col items-center gap-5">
         <div className="flex flex-col items-center gap-3">
           <div className="rounded-[var(--radius-card)] border-2 border-accent/30 bg-white p-3 shadow-[var(--shadow-card)]">
             <Image
               src={qrSrc}
               alt={t.warmWinter.qrAlt}
-              width={200}
-              height={200}
+              width={220}
+              height={220}
               unoptimized
-              className="size-48 rounded-[var(--radius-control)] object-contain"
+              className="size-52 rounded-[var(--radius-control)] object-contain"
             />
           </div>
           <a
@@ -103,12 +103,12 @@ export function WarmWinterDonationCard({
             <Download className="size-4" aria-hidden="true" />
             <span>{t.warmWinter.saveQrButton}</span>
           </a>
-          <p className="max-w-[220px] text-center text-[11px] text-ink-muted">
+          <p className="max-w-[240px] text-center text-[11px] text-ink-muted">
             {t.warmWinter.saveQrFallbackHint}
           </p>
         </div>
 
-        <dl className="min-w-0 space-y-3 text-sm">
+        <dl className="w-full min-w-0 space-y-3 rounded-[var(--radius-card)] border border-border bg-card p-4 text-sm sm:p-5">
           {donation.recipient_unit ? (
             <div>
               <dt className="text-xs font-semibold text-ink-muted">
