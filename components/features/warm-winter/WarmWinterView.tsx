@@ -213,9 +213,6 @@ export function WarmWinterView() {
           <p className="text-sm leading-relaxed text-ink">
             {t.warmWinter.scene4Body}
           </p>
-          <p className="rounded-[var(--radius-control)] border border-border bg-card px-3 py-2 text-xs leading-relaxed text-ink-muted">
-            {t.warmWinter.scene4PendingNote}
-          </p>
         </Card>
 
         {/* Scene 05 — Từ một lời chúc đến một hành động + M02 Reflection */}
