@@ -29,15 +29,27 @@ export function ChallengeView() {
   const { draft, loading, error, refresh, setElective, recordCompletion } =
     useChallengeDraft();
 
+  const challengeEnabled = config?.challenge?.enabled ?? true;
+  const isClosed = Boolean(
+    config?.challenge?.close_at &&
+      Date.parse(config.server_time) > Date.parse(config.challenge.close_at),
+  );
+  const isUnavailable = !challengeEnabled || isClosed;
+  const canShowProgress = !loading && !error && Boolean(draft) && !isUnavailable;
+
   const m03Available = config?.challenge?.m03_available ?? true;
   const effectiveElective = m03Available
     ? (draft?.selected_elective ?? "M04")
     : "M04";
 
-  const [wishRef, setWishRef] = useState("");
-  const [m04Reason, setM04Reason] = useState("");
+  const [wishRefInput, setWishRefInput] = useState<string | null>(null);
+  const [m04ReasonInput, setM04ReasonInput] = useState<string | null>(null);
   const [savingM04, setSavingM04] = useState(false);
   const [m04Error, setM04Error] = useState<string | null>(null);
+
+  const wishRef = wishRefInput ?? draft?.completions.M04?.action_ref ?? "";
+  const m04Reason =
+    m04ReasonInput ?? draft?.completions.M04?.short_answer ?? "";
 
   const progress = draft
     ? computeChallengeProgress({
@@ -84,28 +96,46 @@ export function ChallengeView() {
             {t.challenge.summaryRule}
           </p>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-border bg-card px-4 py-3">
-            <span className="text-sm font-bold text-ink">
-              {t.challenge.progressLabel}: {progress.completedCount} /{" "}
-              {progress.totalRequired}
-            </span>
-            <ButtonLink href="/challenge/submit" variant="primary" size="sm">
-              {t.challenge.goToSubmitCta}
-            </ButtonLink>
-          </div>
+          {canShowProgress ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-border bg-card px-4 py-3">
+              <span className="text-sm font-bold text-ink">
+                {t.challenge.progressLabel}: {progress.completedCount} /{" "}
+                {progress.totalRequired}
+              </span>
+              <ButtonLink href="/challenge/submit" variant="primary" size="sm">
+                {t.challenge.goToSubmitCta}
+              </ButtonLink>
+            </div>
+          ) : null}
 
           <p className="text-xs leading-relaxed text-ink-muted">
             {t.challenge.m05OptionalNote}
           </p>
         </Card>
 
-        {loading ? (
+        {isUnavailable ? (
+          <Card className="space-y-3 border border-border bg-card text-center">
+            <p className="text-sm font-semibold text-ink">
+              {t.challenge.submit.closedBanner}
+            </p>
+            <div>
+              <ButtonLink href="/" variant="secondary" size="sm">
+                {t.challenge.backHome}
+              </ButtonLink>
+            </div>
+          </Card>
+        ) : loading ? (
           <div className="space-y-4">
             <Skeleton className="h-32 w-full rounded-[var(--radius-card)]" />
             <Skeleton className="h-32 w-full rounded-[var(--radius-card)]" />
           </div>
         ) : error ? (
           <ErrorState description={error} onRetry={() => void refresh()} />
+        ) : !draft ? (
+          <ErrorState
+            description={t.ui.errorDescription}
+            onRetry={() => void refresh()}
+          />
         ) : (
           <div className="space-y-5">
             {/* M01 */}
@@ -233,7 +263,7 @@ export function ChallengeView() {
                       id="m04-wish-ref"
                       label={t.challenge.m04WishRefLabel}
                       value={wishRef}
-                      onChange={(e) => setWishRef(e.target.value)}
+                      onChange={(e) => setWishRefInput(e.target.value)}
                       placeholder={t.challenge.m04WishRefPlaceholder}
                     />
                     <Textarea
@@ -242,7 +272,7 @@ export function ChallengeView() {
                       rows={3}
                       maxLength={CHALLENGE_LIMITS.answerMaxChars}
                       value={m04Reason}
-                      onChange={(e) => setM04Reason(e.target.value)}
+                      onChange={(e) => setM04ReasonInput(e.target.value)}
                       placeholder={t.challenge.m04ReasonPlaceholder}
                       counter={
                         <CharacterCounter
@@ -272,10 +302,12 @@ export function ChallengeView() {
           <ButtonLink href="/" variant="ghost">
             {t.challenge.backHome}
           </ButtonLink>
-          <ButtonLink href="/challenge/submit" variant="primary">
-            <Sparkles className="size-4" aria-hidden="true" />
-            <span>{t.challenge.goToSubmitCta}</span>
-          </ButtonLink>
+          {canShowProgress ? (
+            <ButtonLink href="/challenge/submit" variant="primary">
+              <Sparkles className="size-4" aria-hidden="true" />
+              <span>{t.challenge.goToSubmitCta}</span>
+            </ButtonLink>
+          ) : null}
         </div>
       </Container>
     </div>

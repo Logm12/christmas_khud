@@ -469,6 +469,7 @@ export interface Dictionary {
       endSessionButton: string;
       recoverHeading: string;
       recoverSubmitButton: string;
+      closedBanner: string;
     };
   };
   giftHunt: {

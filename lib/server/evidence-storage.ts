@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { getServerEnv } from "./env";
+import { ServerApiError } from "./errors";
 
 const PRIVATE_EVIDENCE_BUCKET = "challenge-evidence";
 const LOCAL_PRIVATE_ROOT = path.resolve(process.cwd(), ".wl-private-evidence");
@@ -61,6 +62,14 @@ export async function storePrivateEvidenceObject(params: {
     return;
   }
 
+  if (getServerEnv().isProduction) {
+    throw new ServerApiError({
+      status: 503,
+      code: "INTERNAL_ERROR",
+      message: "Kho lưu trữ minh chứng riêng tư chưa được cấu hình.",
+    });
+  }
+
   await fs.mkdir(LOCAL_PRIVATE_ROOT, { recursive: true });
   await fs.writeFile(path.join(LOCAL_PRIVATE_ROOT, key), params.buffer, {
     flag: "wx",
@@ -89,6 +98,14 @@ export async function readPrivateEvidenceObject(
     return Buffer.from(arrayBuffer);
   }
 
+  if (getServerEnv().isProduction) {
+    throw new ServerApiError({
+      status: 503,
+      code: "INTERNAL_ERROR",
+      message: "Kho lưu trữ minh chứng riêng tư chưa được cấu hình.",
+    });
+  }
+
   try {
     return await fs.readFile(path.join(LOCAL_PRIVATE_ROOT, key));
   } catch {
@@ -113,6 +130,14 @@ export async function deletePrivateEvidenceObject(
     });
     await client.storage.from(PRIVATE_EVIDENCE_BUCKET).remove([key]);
     return;
+  }
+
+  if (getServerEnv().isProduction) {
+    throw new ServerApiError({
+      status: 503,
+      code: "INTERNAL_ERROR",
+      message: "Kho lưu trữ minh chứng riêng tư chưa được cấu hình.",
+    });
   }
 
   await fs.unlink(path.join(LOCAL_PRIVATE_ROOT, key)).catch(() => undefined);

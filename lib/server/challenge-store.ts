@@ -80,6 +80,7 @@ export interface ChallengeStore {
     file: StoredEvidenceFileRow;
     ownerTokenHash: string;
   } | null>;
+  isEvidenceObjectReferenced(objectKey: string): Promise<boolean>;
   submitOrResubmit(params: {
     ownerTokenHash: string;
     idempotencyKey: string;
@@ -369,6 +370,12 @@ export class InMemoryChallengeStore implements ChallengeStore {
     return { file, ownerTokenHash: draft.owner_token_hash };
   }
 
+  async isEvidenceObjectReferenced(objectKey: string): Promise<boolean> {
+    return Array.from(this.files.values()).some(
+      (f) => f.object_key === objectKey,
+    );
+  }
+
   async submitOrResubmit(params: {
     ownerTokenHash: string;
     idempotencyKey: string;
@@ -439,8 +446,12 @@ export class InMemoryChallengeStore implements ChallengeStore {
       existingSub.class_name = params.input.class_name.trim();
       existingSub.selected_elective = params.input.selected_elective;
       existingSub.m02_answer = params.input.m02_answer.trim();
-      existingSub.m04_reason = params.input.m04_reason?.trim() ?? null;
+      existingSub.m04_reason =
+        params.input.selected_elective === "M04"
+          ? (params.input.m04_reason?.trim() || null)
+          : null;
       existingSub.status = "SUBMITTED";
+      existingSub.revision_slots = [];
       existingSub.version += 1;
       existingSub.updated_at = now;
       existingSub.submitted_at = now;
@@ -486,7 +497,10 @@ export class InMemoryChallengeStore implements ChallengeStore {
       class_name: params.input.class_name.trim(),
       selected_elective: params.input.selected_elective,
       m02_answer: params.input.m02_answer.trim(),
-      m04_reason: params.input.m04_reason?.trim() ?? null,
+      m04_reason:
+        params.input.selected_elective === "M04"
+          ? (params.input.m04_reason?.trim() || null)
+          : null,
       consent_accepted: true,
       policy_version: CHALLENGE_LIMITS.defaultPolicyVersion,
       status: "SUBMITTED",
@@ -856,7 +870,11 @@ function assertSupabaseOk(
   if (
     error.code === "PGRST205" ||
     error.code === "42P01" ||
-    error.message?.includes("challenge_drafts")
+    error.message?.includes("challenge_drafts") ||
+    error.message?.includes("challenge_completions") ||
+    error.message?.includes("challenge_submissions") ||
+    error.message?.includes("challenge_evidence_files") ||
+    error.message?.includes("challenge_review_events")
   ) {
     console.error(`[CHALLENGE_SCHEMA_MISSING] code=${error.code ?? "UNKNOWN"}`);
     throw new ServerApiError({
@@ -925,23 +943,29 @@ export class SupabaseChallengeStore implements ChallengeStore {
 
   private async hydrateDraft(draftRow: MemDraft): Promise<ChallengeDraftState> {
     const db = this.db();
-    const [{ data: compRows }, { data: fileRows }, { data: subRow }] =
-      await Promise.all([
-        db
-          .from("challenge_completions")
-          .select("*")
-          .eq("draft_id", draftRow.id),
-        db
-          .from("challenge_evidence_files")
-          .select("*")
-          .eq("draft_id", draftRow.id)
-          .eq("is_active", true),
-        db
-          .from("challenge_submissions")
-          .select("*")
-          .eq("draft_id", draftRow.id)
-          .maybeSingle(),
-      ]);
+    const [
+      { data: compRows, error: compErr },
+      { data: fileRows, error: fileErr },
+      { data: subRow, error: subErr },
+    ] = await Promise.all([
+      db
+        .from("challenge_completions")
+        .select("*")
+        .eq("draft_id", draftRow.id),
+      db
+        .from("challenge_evidence_files")
+        .select("*")
+        .eq("draft_id", draftRow.id)
+        .eq("is_active", true),
+      db
+        .from("challenge_submissions")
+        .select("*")
+        .eq("draft_id", draftRow.id)
+        .maybeSingle(),
+    ]);
+    assertSupabaseOk(compErr);
+    assertSupabaseOk(fileErr);
+    assertSupabaseOk(subErr);
 
     const completions: Partial<Record<MissionId, ChallengeCompletionRecord>> = {};
     for (const c of (compRows ?? []) as Array<
@@ -991,11 +1015,12 @@ export class SupabaseChallengeStore implements ChallengeStore {
     ownerTokenHash: string,
   ): Promise<ChallengeDraftState | null> {
     const db = this.db();
-    const { data } = await db
+    const { data, error } = await db
       .from("challenge_drafts")
       .select("*")
       .eq("owner_token_hash", ownerTokenHash)
       .maybeSingle();
+    assertSupabaseOk(error);
     return data ? this.hydrateDraft(data as MemDraft) : null;
   }
 
@@ -1011,7 +1036,7 @@ export class SupabaseChallengeStore implements ChallengeStore {
       .eq("id", state.draft_id)
       .select("*")
       .single();
-    if (error) throw error;
+    assertSupabaseOk(error);
     return this.hydrateDraft(data as MemDraft);
   }
 
@@ -1039,7 +1064,7 @@ export class SupabaseChallengeStore implements ChallengeStore {
       },
       { onConflict: "draft_id,mission" },
     );
-    if (error) throw error;
+    assertSupabaseOk(error);
     const draft = await this.getOrCreateDraft(params.ownerTokenHash);
     return {
       draft,
@@ -1065,12 +1090,13 @@ export class SupabaseChallengeStore implements ChallengeStore {
   }): Promise<EvidenceFileSummary> {
     const state = await this.getOrCreateDraft(params.ownerTokenHash);
     const db = this.db();
-    await db
+    const { error: deactivateErr } = await db
       .from("challenge_evidence_files")
       .update({ is_active: false })
       .eq("draft_id", state.draft_id)
       .eq("mission", params.mission)
       .eq("is_active", true);
+    assertSupabaseOk(deactivateErr);
 
     const { data, error } = await db
       .from("challenge_evidence_files")
@@ -1088,7 +1114,7 @@ export class SupabaseChallengeStore implements ChallengeStore {
       })
       .select("*")
       .single();
-    if (error) throw error;
+    assertSupabaseOk(error);
     return toEvidenceSummary(data as StoredEvidenceFileRow);
   }
 
@@ -1102,17 +1128,19 @@ export class SupabaseChallengeStore implements ChallengeStore {
       return { deleted: false, objectKey: null };
     }
     const db = this.db();
-    const { data: fileRow } = await db
+    const { data: fileRow, error: selectErr } = await db
       .from("challenge_evidence_files")
       .select("*")
       .eq("id", fileId)
       .eq("draft_id", state.draft_id)
       .maybeSingle();
+    assertSupabaseOk(selectErr);
     if (!fileRow) return { deleted: false, objectKey: null };
-    await db
+    const { error: updateErr } = await db
       .from("challenge_evidence_files")
       .update({ is_active: false })
       .eq("id", fileId);
+    assertSupabaseOk(updateErr);
     return {
       deleted: true,
       objectKey: (fileRow as StoredEvidenceFileRow).object_key,
@@ -1124,23 +1152,36 @@ export class SupabaseChallengeStore implements ChallengeStore {
     ownerTokenHash: string;
   } | null> {
     const db = this.db();
-    const { data: fileRow } = await db
+    const { data: fileRow, error: fileErr } = await db
       .from("challenge_evidence_files")
       .select("*")
       .eq("id", fileId)
       .maybeSingle();
+    assertSupabaseOk(fileErr);
     if (!fileRow) return null;
     const f = fileRow as StoredEvidenceFileRow;
-    const { data: draftRow } = await db
+    const { data: draftRow, error: draftErr } = await db
       .from("challenge_drafts")
       .select("owner_token_hash")
       .eq("id", f.draft_id)
       .maybeSingle();
+    assertSupabaseOk(draftErr);
     if (!draftRow) return null;
     return {
       file: f,
       ownerTokenHash: String((draftRow as { owner_token_hash: string }).owner_token_hash),
     };
+  }
+
+  async isEvidenceObjectReferenced(objectKey: string): Promise<boolean> {
+    const db = this.db();
+    const { data, error } = await db
+      .from("challenge_evidence_files")
+      .select("id")
+      .eq("object_key", objectKey)
+      .limit(1);
+    assertSupabaseOk(error);
+    return Boolean(data && data.length > 0);
   }
 
   async submitOrResubmit(params: {
@@ -1157,11 +1198,12 @@ export class SupabaseChallengeStore implements ChallengeStore {
     | { outcome: "incomplete"; message: string }
   > {
     const db = this.db();
-    const { data: existingIdem } = await db
+    const { data: existingIdem, error: idemErr } = await db
       .from("challenge_submissions")
       .select("*")
       .eq("idempotency_key", params.idempotencyKey)
       .maybeSingle();
+    assertSupabaseOk(idemErr);
 
     if (existingIdem) {
       const sub = existingIdem as MemSubmission;
@@ -1227,8 +1269,14 @@ export class SupabaseChallengeStore implements ChallengeStore {
           class_name: params.input.class_name.trim(),
           selected_elective: params.input.selected_elective,
           m02_answer: params.input.m02_answer.trim(),
-          m04_reason: params.input.m04_reason?.trim() ?? null,
+          m04_reason:
+            params.input.selected_elective === "M04"
+              ? (params.input.m04_reason?.trim() || null)
+              : null,
           status: "SUBMITTED",
+          revision_slots: [],
+          idempotency_key: params.idempotencyKey,
+          idempotency_request_hash: params.requestHash,
           version: nextVersion,
           submitted_at: now,
         })
@@ -1236,10 +1284,31 @@ export class SupabaseChallengeStore implements ChallengeStore {
         .eq("version", state.version)
         .select("*")
         .single();
-      if (error || !updated) {
+      if (error) {
+        if (error.code === "PGRST205" || error.code === "42P01") {
+          assertSupabaseOk(error);
+        }
+        return { outcome: "conflict", message: "Xung đột phiên bản khi nộp lại." };
+      }
+      if (!updated) {
         return { outcome: "conflict", message: "Xung đột phiên bản khi nộp lại." };
       }
       const sub = updated as MemSubmission;
+      const { error: linkErr } = await db
+        .from("challenge_evidence_files")
+        .update({ submission_id: sub.id })
+        .eq("draft_id", state.draft_id)
+        .eq("is_active", true);
+      assertSupabaseOk(linkErr);
+      const { error: eventErr } = await db.from("challenge_review_events").insert({
+        submission_id: sub.id,
+        actor_id: "student_resubmit",
+        from_status: state.status,
+        to_status: "SUBMITTED",
+        note: "Sinh viên đã bổ sung và nộp lại hồ sơ.",
+        identity_verified: state.identity_verification === "verified_by_btc",
+      });
+      assertSupabaseOk(eventErr);
       return {
         outcome: "resubmitted",
         data: {
@@ -1267,7 +1336,10 @@ export class SupabaseChallengeStore implements ChallengeStore {
         class_name: params.input.class_name.trim(),
         selected_elective: params.input.selected_elective,
         m02_answer: params.input.m02_answer.trim(),
-        m04_reason: params.input.m04_reason?.trim() ?? null,
+        m04_reason:
+          params.input.selected_elective === "M04"
+            ? (params.input.m04_reason?.trim() || null)
+            : null,
         consent_accepted: true,
         policy_version: CHALLENGE_LIMITS.defaultPolicyVersion,
         status: "SUBMITTED",
@@ -1277,13 +1349,41 @@ export class SupabaseChallengeStore implements ChallengeStore {
       })
       .select("*")
       .single();
-    if (error) throw error;
+    if (error?.code === "23505") {
+      const { data: concurrentIdem, error: retryErr } = await db
+        .from("challenge_submissions")
+        .select("*")
+        .eq("idempotency_key", params.idempotencyKey)
+        .maybeSingle();
+      assertSupabaseOk(retryErr);
+      if (concurrentIdem) {
+        const existingSub = concurrentIdem as MemSubmission;
+        if (existingSub.idempotency_request_hash === params.requestHash) {
+          return {
+            outcome: "replayed",
+            data: {
+              submission_id: existingSub.id,
+              receipt_code: existingSub.receipt_code,
+              status: existingSub.status,
+              version: existingSub.version,
+              submitted_at: existingSub.submitted_at,
+            },
+          };
+        }
+      }
+      return {
+        outcome: "conflict",
+        message: "Hồ sơ đã được nộp trước đó hoặc trùng Idempotency-Key.",
+      };
+    }
+    assertSupabaseOk(error);
     const sub = created as MemSubmission;
-    await db
+    const { error: linkErr } = await db
       .from("challenge_evidence_files")
       .update({ submission_id: sub.id })
       .eq("draft_id", state.draft_id)
       .eq("is_active", true);
+    assertSupabaseOk(linkErr);
 
     return {
       outcome: "created",
@@ -1305,20 +1405,22 @@ export class SupabaseChallengeStore implements ChallengeStore {
   }): Promise<ChallengeDraftState | null> {
     const db = this.db();
     const secretHash = hashRecoverySecret(params.recoverySecret);
-    const { data: subRow } = await db
+    const { data: subRow, error: subErr } = await db
       .from("challenge_submissions")
       .select("draft_id")
       .eq("receipt_code", params.receiptCode.trim().toUpperCase())
       .eq("recovery_secret_hash", secretHash)
       .maybeSingle();
+    assertSupabaseOk(subErr);
     if (!subRow) return null;
     const draftId = (subRow as { draft_id: string }).draft_id;
-    const { data: updatedDraft } = await db
+    const { data: updatedDraft, error: draftErr } = await db
       .from("challenge_drafts")
       .update({ owner_token_hash: params.newOwnerTokenHash })
       .eq("id", draftId)
       .select("*")
       .single();
+    assertSupabaseOk(draftErr);
     return updatedDraft ? this.hydrateDraft(updatedDraft as MemDraft) : null;
   }
 
@@ -1348,7 +1450,7 @@ export class SupabaseChallengeStore implements ChallengeStore {
     const from = Math.max(0, (params.page - 1) * params.pageSize);
     const to = from + params.pageSize - 1;
     const { data, count, error } = await query.range(from, to);
-    if (error) throw error;
+    assertSupabaseOk(error);
 
     const rows = (data ?? []) as MemSubmission[];
     const items: AdminSubmissionListItem[] = rows.map((s) => ({
@@ -1384,27 +1486,34 @@ export class SupabaseChallengeStore implements ChallengeStore {
     submissionId: string,
   ): Promise<AdminSubmissionDetail | null> {
     const db = this.db();
-    const { data: subRow } = await db
+    const { data: subRow, error: subErr } = await db
       .from("challenge_submissions")
       .select("*")
       .eq("id", submissionId)
       .maybeSingle();
+    assertSupabaseOk(subErr);
     if (!subRow) return null;
     const sub = subRow as MemSubmission;
-    const [{ data: compRows }, { data: fileRows }, { data: eventRows }] =
-      await Promise.all([
-        db.from("challenge_completions").select("*").eq("draft_id", sub.draft_id),
-        db
-          .from("challenge_evidence_files")
-          .select("*")
-          .eq("draft_id", sub.draft_id)
-          .eq("is_active", true),
-        db
-          .from("challenge_review_events")
-          .select("*")
-          .eq("submission_id", sub.id)
-          .order("created_at", { ascending: true }),
-      ]);
+    const [
+      { data: compRows, error: compErr },
+      { data: fileRows, error: fileErr },
+      { data: eventRows, error: eventErr },
+    ] = await Promise.all([
+      db.from("challenge_completions").select("*").eq("draft_id", sub.draft_id),
+      db
+        .from("challenge_evidence_files")
+        .select("*")
+        .eq("draft_id", sub.draft_id)
+        .eq("is_active", true),
+      db
+        .from("challenge_review_events")
+        .select("*")
+        .eq("submission_id", sub.id)
+        .order("created_at", { ascending: true }),
+    ]);
+    assertSupabaseOk(compErr);
+    assertSupabaseOk(fileErr);
+    assertSupabaseOk(eventErr);
 
     const completions: Partial<Record<MissionId, ChallengeCompletionRecord>> = {};
     for (const c of (compRows ?? []) as Array<
@@ -1454,11 +1563,12 @@ export class SupabaseChallengeStore implements ChallengeStore {
     | { outcome: "validation_error"; message: string }
   > {
     const db = this.db();
-    const { data: subRow } = await db
+    const { data: subRow, error: subErr } = await db
       .from("challenge_submissions")
       .select("*")
       .eq("id", params.submissionId)
       .maybeSingle();
+    assertSupabaseOk(subErr);
     if (!subRow) return { outcome: "not_found" };
     const sub = subRow as MemSubmission;
 
@@ -1486,6 +1596,16 @@ export class SupabaseChallengeStore implements ChallengeStore {
         message: "Cần xác nhận đối chiếu MSSV trước khi duyệt.",
       };
     }
+    if (
+      (targetStatus === "NEEDS_REVISION" || targetStatus === "REJECTED") &&
+      (!params.input.note ||
+        params.input.note.trim().length < CHALLENGE_LIMITS.reviewNoteMinChars)
+    ) {
+      return {
+        outcome: "validation_error",
+        message: "Cần nhập ghi chú tối thiểu 5 ký tự khi yêu cầu bổ sung hoặc từ chối.",
+      };
+    }
 
     const now = new Date().toISOString();
     const { error } = await db
@@ -1494,7 +1614,7 @@ export class SupabaseChallengeStore implements ChallengeStore {
         status: targetStatus,
         version: sub.version + 1,
         reviewed_at: now,
-        review_note: params.input.note?.trim() ?? null,
+        review_note: params.input.note?.trim() || null,
         revision_slots:
           targetStatus === "NEEDS_REVISION"
             ? (params.input.revision_slots ?? [])
@@ -1514,14 +1634,15 @@ export class SupabaseChallengeStore implements ChallengeStore {
       };
     }
 
-    await db.from("challenge_review_events").insert({
+    const { error: eventErr } = await db.from("challenge_review_events").insert({
       submission_id: sub.id,
       actor_id: params.actorId,
       from_status: sub.status,
       to_status: targetStatus,
-      note: params.input.note?.trim() ?? null,
+      note: params.input.note?.trim() || null,
       identity_verified: Boolean(params.input.identity_verified),
     });
+    assertSupabaseOk(eventErr);
 
     const detail = await this.getAdminSubmissionDetail(sub.id);
     return { outcome: "ok", detail: detail! };
@@ -1563,10 +1684,17 @@ export function getChallengeStore(): ChallengeStore {
   if (testOverride && process.env.NODE_ENV === "test") {
     return testOverride;
   }
-  const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
+  const { isProduction, supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
   if (process.env.NODE_ENV !== "test" && supabaseUrl && supabaseServiceRoleKey) {
     if (!supabaseSingleton) supabaseSingleton = new SupabaseChallengeStore();
     return supabaseSingleton;
+  }
+  if (isProduction && process.env.NODE_ENV !== "test") {
+    throw new ServerApiError({
+      status: 503,
+      code: "INTERNAL_ERROR",
+      message: "Hệ thống thử thách chưa được cấu hình cơ sở dữ liệu.",
+    });
   }
   if (!inMemorySingleton) {
     inMemorySingleton = new InMemoryChallengeStore();

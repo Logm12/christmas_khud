@@ -17,14 +17,16 @@ export function ChristmasTreeView() {
   const tree = useChristmasTree();
   const [m03Ref, setM03Ref] = useState<string | null>(null);
   const [recordingM03, setRecordingM03] = useState(false);
+  const [m03Error, setM03Error] = useState<string | null>(null);
 
   const handleRecordM03 = async () => {
     if (tree.tree.ornaments.length === 0 || recordingM03) return;
     setRecordingM03(true);
+    setM03Error(null);
     const ref = `M03-${Date.now().toString(36).toUpperCase()}`;
     try {
       if (process.env.NEXT_PUBLIC_USE_MOCK_API !== "true") {
-        await fetch("/api/challenge/completions", {
+        const res = await fetch("/api/challenge/completions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -33,6 +35,23 @@ export function ChristmasTreeView() {
             proof_strength: "manual_screenshot",
           }),
         });
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => null)) as {
+            error?: { message?: string };
+          } | null;
+          throw new Error(errBody?.error?.message ?? t.ui.errorDescription);
+        }
+        const data = (await res.json().catch(() => null)) as {
+          completion?: { mission?: string; action_ref?: string };
+        } | null;
+        if (
+          data?.completion?.mission !== "M03" ||
+          typeof data.completion.action_ref !== "string" ||
+          data.completion.action_ref.trim().length === 0
+        ) {
+          throw new Error(t.ui.errorDescription);
+        }
+        setM03Ref(data.completion.action_ref);
       } else {
         window.sessionStorage.setItem(
           "wl_m03_receipt_preview",
@@ -44,8 +63,10 @@ export function ChristmasTreeView() {
             completed_at: new Date().toISOString(),
           }),
         );
+        setM03Ref(ref);
       }
-      setM03Ref(ref);
+    } catch (err) {
+      setM03Error(err instanceof Error ? err.message : t.ui.errorDescription);
     } finally {
       setRecordingM03(false);
     }
@@ -114,6 +135,11 @@ export function ChristmasTreeView() {
                 {tree.tree.ornaments.length === 0 ? (
                   <p className="text-xs text-ink-muted">
                     {t.tree.m03NeedOrnamentHint}
+                  </p>
+                ) : null}
+                {m03Error ? (
+                  <p role="alert" className="text-xs font-semibold text-error">
+                    {m03Error}
                   </p>
                 ) : null}
               </div>

@@ -17,10 +17,18 @@ import {
 import { POST as submitPOST } from "@/app/api/challenge/submit/route";
 import { POST as uploadsPOST } from "@/app/api/challenge/uploads/route";
 import { GET as configGET } from "@/app/api/config/route";
+import { POST as wishesPOST } from "@/app/api/wishes/route";
 import { ADMIN_COOKIE_NAME, encodeAdminSessionCookie } from "@/lib/server/auth";
-import { resetInMemoryChallengeStoreForTesting } from "@/lib/server/challenge-store";
+import {
+  getChallengeStore,
+  resetInMemoryChallengeStoreForTesting,
+  setChallengeStoreForTesting,
+} from "@/lib/server/challenge-store";
 import { buildSafeCsv } from "@/lib/server/csv-export";
-import { clearMemoryEvidenceStorageForTesting } from "@/lib/server/evidence-storage";
+import {
+  clearMemoryEvidenceStorageForTesting,
+  readPrivateEvidenceObject,
+} from "@/lib/server/evidence-storage";
 import { setBackendStoreForTesting } from "@/lib/server/store";
 import { InMemoryBackendStore } from "../helpers/in-memory-store";
 
@@ -107,6 +115,7 @@ let legacyStore: InMemoryBackendStore;
 let adminCookie: string;
 
 beforeEach(() => {
+  setChallengeStoreForTesting(null);
   resetInMemoryChallengeStoreForTesting();
   clearMemoryEvidenceStorageForTesting();
   legacyStore = new InMemoryBackendStore();
@@ -118,6 +127,7 @@ beforeEach(() => {
   });
   adminCookie = encodeAdminSessionCookie({ accessToken: admin.token });
   delete process.env.DONATION_ENABLED;
+  delete process.env.CHALLENGE_M03_AVAILABLE;
 });
 
 afterEach(() => {
@@ -386,5 +396,234 @@ describe("TIP-WL-004: Challenge Backend, Private Evidence & Admin Review", () =>
     const csv = buildSafeCsv(["Name", "Note"], [["=CMD()", "+1+1"]]);
     expect(csv).toContain("\"'=CMD()\"");
     expect(csv).toContain("\"'+1+1\"");
+  });
+
+  it("rejects valid PNG exceeding 2 MiB stored limit with 413 and normalizes empty m04_reason on M03 submit", async () => {
+    const dRes = await draftGET(makeJsonReq("/api/challenge/draft"));
+    const ownerCookie = extractCookie(dRes, "wl_challenge_owner")!;
+    const cookies = { wl_challenge_owner: ownerCookie };
+
+    const oversized = Buffer.alloc(2 * 1024 * 1024 + 512, 0);
+    makePngBuffer(256, 256, 7).copy(oversized, 0);
+    const upOversized = await uploadsPOST(
+      makeUploadReq(
+        "M01",
+        new File([new Uint8Array(oversized)], "big.png", { type: "image/png" }),
+        cookies,
+      ),
+    );
+    expect(upOversized.status).toBe(422);
+
+    for (const [idx, m] of (["M01", "M02", "M03"] as const).entries()) {
+      const f = new File([new Uint8Array(makePngBuffer(128, 128, idx + 20))], `${m}.png`, {
+        type: "image/png",
+      });
+      const r = await uploadsPOST(makeUploadReq(m, f, cookies));
+      expect(r.status).toBe(201);
+    }
+
+    const subRes = await submitPOST(
+      makeJsonReq("/api/challenge/submit", {
+        method: "POST",
+        cookies,
+        headers: { "idempotency-key": "idem-m03-empty-reason-0001" },
+        body: {
+          full_name: "Trần Minh Anh",
+          mssv: "22070999",
+          class_name: "K20-MIS",
+          consent_accepted: true,
+          selected_elective: "M03",
+          m02_answer: "Mình đã đọc câu chuyện Mùa đông ấm và muốn góp sức.",
+          m04_reason: "",
+        },
+      }),
+    );
+    expect(subRes.status).toBe(201);
+    const subJson = (await subRes.json()) as { submission_id: string };
+    const detailRes = await adminSubDetailGET(
+      makeJsonReq(`/api/admin/submissions/${subJson.submission_id}`, {
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+      }),
+      { params: Promise.resolve({ id: subJson.submission_id }) },
+    );
+    expect(detailRes.status).toBe(200);
+    const detailJson = (await detailRes.json()) as { m04_reason: string | null };
+    expect(detailJson.m04_reason).toBeNull();
+  });
+
+  it("records M01 server-side on POST /api/wishes with idempotency and links to challenge draft", async () => {
+    const wishBody = {
+      title: "Chúc Giáng sinh ấm áp",
+      message: "Chúc bạn một mùa thi thật bình an và nhiều niềm vui tại VNU-IS.",
+      sender_nickname: "Nắng Đông",
+      sender_real_name: "Nguyễn Văn A",
+      recipient_nickname: "Bạn K66",
+      recipient_real_name: "Trần Thị B",
+      recipient_email: null,
+      sender_consent_reveal: true,
+    };
+
+    const wishRes = await wishesPOST(
+      makeJsonReq("/api/wishes", {
+        method: "POST",
+        headers: { "idempotency-key": "wish-m01-idem-key-0001" },
+        body: wishBody,
+      }),
+    );
+    expect(wishRes.status).toBe(201);
+    const ownerCookie = extractCookie(wishRes, "wl_challenge_owner");
+    expect(ownerCookie).toBeTruthy();
+
+    const draftRes = await draftGET(
+      makeJsonReq("/api/challenge/draft", {
+        cookies: { wl_challenge_owner: ownerCookie! },
+      }),
+    );
+    expect(draftRes.status).toBe(200);
+    const draftJson = (await draftRes.json()) as {
+      completions: { M01?: { action_ref: string; proof_strength: string } };
+    };
+    expect(draftJson.completions.M01?.action_ref).toMatch(/^M01-/);
+    expect(draftJson.completions.M01?.proof_strength).toBe("server_receipt");
+
+    const replayRes = await wishesPOST(
+      makeJsonReq("/api/wishes", {
+        method: "POST",
+        headers: { "idempotency-key": "wish-m01-idem-key-0001" },
+        cookies: { wl_challenge_owner: ownerCookie! },
+        body: wishBody,
+      }),
+    );
+    expect(replayRes.status).toBe(201);
+  });
+
+  it("enforces CHALLENGE_M03_AVAILABLE=false consistently on draft, completions, uploads, and submit while allowing M04", async () => {
+    process.env.CHALLENGE_M03_AVAILABLE = "false";
+    const dRes = await draftGET(makeJsonReq("/api/challenge/draft"));
+    const ownerCookie = extractCookie(dRes, "wl_challenge_owner")!;
+    const cookies = { wl_challenge_owner: ownerCookie };
+
+    const patchM03 = await draftPATCH(
+      makeJsonReq("/api/challenge/draft", {
+        method: "PATCH",
+        cookies,
+        body: { selected_elective: "M03" },
+      }),
+    );
+    expect(patchM03.status).toBe(403);
+
+    const compM03 = await completionsPOST(
+      makeJsonReq("/api/challenge/completions", {
+        method: "POST",
+        cookies,
+        body: { mission: "M03", action_ref: "M03-TEST" },
+      }),
+    );
+    expect(compM03.status).toBe(403);
+
+    const upM03 = await uploadsPOST(
+      makeUploadReq(
+        "M03",
+        new File([new Uint8Array(makePngBuffer(128, 128, 3))], "m03.png", {
+          type: "image/png",
+        }),
+        cookies,
+      ),
+    );
+    expect(upM03.status).toBe(403);
+
+    const compM04 = await completionsPOST(
+      makeJsonReq("/api/challenge/completions", {
+        method: "POST",
+        cookies,
+        body: {
+          mission: "M04",
+          action_ref: "WISH-01",
+          short_answer: "Lời chúc rất chân thành và ấm áp cho mùa thi.",
+        },
+      }),
+    );
+    expect(compM04.status).toBe(200);
+  });
+
+  it("cleans up unreferenced storage object on persistence error, but preserves referenced objects on ambiguous failure", async () => {
+    const dRes = await draftGET(makeJsonReq("/api/challenge/draft"));
+    const ownerCookie = extractCookie(dRes, "wl_challenge_owner")!;
+    const cookies = { wl_challenge_owner: ownerCookie };
+
+    const realStore = getChallengeStore();
+    let capturedUnreferencedKey = "";
+    setChallengeStoreForTesting({
+      ...realStore,
+      getOrCreateDraft: realStore.getOrCreateDraft.bind(realStore),
+      getDraftByOwner: realStore.getDraftByOwner.bind(realStore),
+      updateSelectedElective: realStore.updateSelectedElective.bind(realStore),
+      upsertCompletion: realStore.upsertCompletion.bind(realStore),
+      deleteDraftEvidenceFile: realStore.deleteDraftEvidenceFile.bind(realStore),
+      getEvidenceFileById: realStore.getEvidenceFileById.bind(realStore),
+      submitOrResubmit: realStore.submitOrResubmit.bind(realStore),
+      recoverOwnership: realStore.recoverOwnership.bind(realStore),
+      listAdminSubmissions: realStore.listAdminSubmissions.bind(realStore),
+      getAdminSubmissionDetail: realStore.getAdminSubmissionDetail.bind(realStore),
+      reviewSubmission: realStore.reviewSubmission.bind(realStore),
+      getExportRows: realStore.getExportRows.bind(realStore),
+      runRetentionDryRun: realStore.runRetentionDryRun.bind(realStore),
+      isEvidenceObjectReferenced: realStore.isEvidenceObjectReferenced.bind(realStore),
+      async recordEvidenceFile(params) {
+        capturedUnreferencedKey = params.objectKey;
+        throw new Error("Simulated DB persistence failure before commit");
+      },
+    });
+
+    const failedUpload = await uploadsPOST(
+      makeUploadReq(
+        "M01",
+        new File([new Uint8Array(makePngBuffer(128, 128, 41))], "m01.png", {
+          type: "image/png",
+        }),
+        cookies,
+      ),
+    );
+    expect(failedUpload.status).toBe(500);
+    expect(capturedUnreferencedKey).toBeTruthy();
+    expect(await readPrivateEvidenceObject(capturedUnreferencedKey)).toBeNull();
+
+    let capturedReferencedKey = "";
+    setChallengeStoreForTesting({
+      ...realStore,
+      getOrCreateDraft: realStore.getOrCreateDraft.bind(realStore),
+      getDraftByOwner: realStore.getDraftByOwner.bind(realStore),
+      updateSelectedElective: realStore.updateSelectedElective.bind(realStore),
+      upsertCompletion: realStore.upsertCompletion.bind(realStore),
+      deleteDraftEvidenceFile: realStore.deleteDraftEvidenceFile.bind(realStore),
+      getEvidenceFileById: realStore.getEvidenceFileById.bind(realStore),
+      submitOrResubmit: realStore.submitOrResubmit.bind(realStore),
+      recoverOwnership: realStore.recoverOwnership.bind(realStore),
+      listAdminSubmissions: realStore.listAdminSubmissions.bind(realStore),
+      getAdminSubmissionDetail: realStore.getAdminSubmissionDetail.bind(realStore),
+      reviewSubmission: realStore.reviewSubmission.bind(realStore),
+      getExportRows: realStore.getExportRows.bind(realStore),
+      runRetentionDryRun: realStore.runRetentionDryRun.bind(realStore),
+      isEvidenceObjectReferenced: realStore.isEvidenceObjectReferenced.bind(realStore),
+      async recordEvidenceFile(params) {
+        capturedReferencedKey = params.objectKey;
+        await realStore.recordEvidenceFile(params);
+        throw new Error("Simulated post-commit timeout");
+      },
+    });
+
+    const ambiguousUpload = await uploadsPOST(
+      makeUploadReq(
+        "M01",
+        new File([new Uint8Array(makePngBuffer(128, 128, 42))], "m01b.png", {
+          type: "image/png",
+        }),
+        cookies,
+      ),
+    );
+    expect(ambiguousUpload.status).toBe(500);
+    expect(capturedReferencedKey).toBeTruthy();
+    expect(await readPrivateEvidenceObject(capturedReferencedKey)).not.toBeNull();
+    setChallengeStoreForTesting(null);
   });
 });

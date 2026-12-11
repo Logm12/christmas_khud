@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { GarlandDecor } from "@/components/effects/GarlandDecor";
+import { useCampaignConfig } from "@/components/features/campaign/useCampaignConfig";
 import { Container } from "@/components/layout/Container";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import {
@@ -28,6 +29,7 @@ import { useChallengeDraft } from "./useChallengeDraft";
 
 export function ChallengeSubmitView() {
   const { t } = useLanguage();
+  const { config } = useCampaignConfig();
   const {
     draft,
     loading,
@@ -62,7 +64,16 @@ export function ChallengeSubmitView() {
   const consent =
     consentInput ?? draft?.student_profile?.consent_accepted ?? false;
 
-  const elective = draft?.selected_elective ?? "M04";
+  const challengeEnabled = config?.challenge?.enabled ?? true;
+  const isClosed = Boolean(
+    config?.challenge?.close_at &&
+      Date.parse(config.server_time) > Date.parse(config.challenge.close_at),
+  );
+  const isUnavailable = !challengeEnabled || isClosed;
+  const m03Available = config?.challenge?.m03_available ?? true;
+  const elective = m03Available
+    ? (draft?.selected_elective ?? "M04")
+    : "M04";
   const requiredMissions: MissionId[] = ["M01", "M02", elective];
   const isLocked =
     draft?.status === "SUBMITTED" ||
@@ -141,7 +152,13 @@ export function ChallengeSubmitView() {
           </p>
         </header>
 
-        {loading ? (
+        {isUnavailable ? (
+          <Card className="space-y-3 border border-border bg-card text-center">
+            <p className="text-sm font-semibold text-ink">
+              {t.challenge.submit.closedBanner}
+            </p>
+          </Card>
+        ) : loading ? (
           <Skeleton className="h-64 w-full rounded-[var(--radius-card)]" />
         ) : error || !draft ? (
           <ErrorState

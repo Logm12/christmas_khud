@@ -516,6 +516,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         endSessionButton: "Kết thúc phiên trên thiết bị dùng chung",
         recoverHeading: "Khôi phục hồ sơ trên thiết bị khác",
         recoverSubmitButton: "Mở lại hồ sơ",
+        closedBanner: "Cổng tham gia và nộp minh chứng thử thách hiện đang tạm đóng hoặc đã hết thời hạn.",
       },
     },
     giftHunt: {
@@ -1123,6 +1124,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         endSessionButton: "End session on shared device",
         recoverHeading: "Recover submission on another device",
         recoverSubmitButton: "Recover submission",
+        closedBanner: "The Challenge submission portal is currently closed or past its deadline.",
       },
     },
     giftHunt: {

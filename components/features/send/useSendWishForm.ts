@@ -130,6 +130,19 @@ export function useSendWishForm() {
       const created = await apiClient.createWish(validation.data, {
         idempotencyKey: idempotencyKeyRef.current,
       });
+      if (
+        process.env.NEXT_PUBLIC_USE_MOCK_API === "true" &&
+        typeof window !== "undefined"
+      ) {
+        try {
+          window.sessionStorage.setItem(
+            "wl_last_wish_receipt",
+            JSON.stringify({ id: created.id, status: created.status }),
+          );
+        } catch {
+          // ignore storage errors
+        }
+      }
       setLastSubmissionReceipt(created);
       router.push("/received");
     } catch (err: unknown) {
