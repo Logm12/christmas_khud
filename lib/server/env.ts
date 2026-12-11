@@ -137,7 +137,7 @@ export function getCampaignEnv(): CampaignEnv {
       : null,
     transfer_note: donationEnabled
       ? (normalizeOptionalEnv(process.env.DONATION_TRANSFER_NOTE) ??
-        "UHMDA2026 - Họ và tên - Mã sinh viên (nếu có) - Chi đoàn (nếu có)")
+        "UHMDA2026 - Họ và tên - Mã sinh viên (nếu có) - Chi Đoàn (Nếu có)")
       : null,
     official_source_url: donationEnabled
       ? (normalizeOptionalEnv(process.env.DONATION_OFFICIAL_SOURCE_URL) ??
