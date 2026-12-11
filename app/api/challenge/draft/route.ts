@@ -7,10 +7,12 @@ import {
 } from "@/lib/server/challenge-session";
 import { getChallengeStore } from "@/lib/server/challenge-store";
 import { assertValidOrigin } from "@/lib/server/csrf";
+import { getCampaignEnv } from "@/lib/server/env";
 import {
   handleRouteError,
   jsonNoStore,
   parseJsonBody,
+  ServerApiError,
   zodToApiError,
 } from "@/lib/server/errors";
 
@@ -38,6 +40,17 @@ export async function PATCH(request: NextRequest) {
     const parsed = patchDraftSchema.safeParse(raw);
     if (!parsed.success) {
       throw zodToApiError(parsed.error, 422);
+    }
+    if (
+      parsed.data.selected_elective === "M03" &&
+      !getCampaignEnv().challenge.m03_available
+    ) {
+      throw new ServerApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        field: "selected_elective",
+        message: "Nhiệm vụ trang trí cây thông (M03) hiện đang tạm đóng.",
+      });
     }
     const store = getChallengeStore();
     const draft = await store.updateSelectedElective(

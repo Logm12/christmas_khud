@@ -116,7 +116,6 @@ export interface Dictionary {
     scene4Eyebrow: string;
     scene4Title: string;
     scene4Body: string;
-    scene4PendingNote: string;
     scene5Label: string;
     scene5Eyebrow: string;
     scene5Title: string;
@@ -469,6 +468,7 @@ export interface Dictionary {
       endSessionButton: string;
       recoverHeading: string;
       recoverSubmitButton: string;
+      closedBanner: string;
     };
   };
   giftHunt: {

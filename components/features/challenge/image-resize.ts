@@ -52,28 +52,46 @@ export async function prepareEvidenceImage(
   }
 
   const img = await loadHtmlImage(dataUrl);
-  const maxEdge = 1600;
-  const scale = Math.min(1, maxEdge / Math.max(img.width, img.height));
-  const targetW = Math.max(64, Math.round(img.width * scale));
-  const targetH = Math.max(64, Math.round(img.height * scale));
+  const attempts = [
+    { maxEdge: 1600, quality: 0.86 },
+    { maxEdge: 1200, quality: 0.74 },
+    { maxEdge: 960, quality: 0.65 },
+  ];
 
-  const canvas = document.createElement("canvas");
-  canvas.width = targetW;
-  canvas.height = targetH;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    return { file, previewDataUrl: dataUrl };
+  let chosenBlob: Blob | null = null;
+  for (const attempt of attempts) {
+    const scale = Math.min(1, attempt.maxEdge / Math.max(img.width, img.height));
+    const targetW = Math.max(64, Math.round(img.width * scale));
+    const targetH = Math.max(64, Math.round(img.height * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Trình duyệt không hỗ trợ xử lý ảnh. Vui lòng chọn ảnh nhẹ hơn 2 MiB.");
+    }
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", attempt.quality),
+    );
+    if (!blob) continue;
+    chosenBlob = blob;
+    if (blob.size <= CHALLENGE_LIMITS.maxStoredFileBytes) {
+      break;
+    }
   }
-  ctx.drawImage(img, 0, 0, targetW, targetH);
 
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", 0.86),
-  );
-  if (!blob) {
-    return { file, previewDataUrl: dataUrl };
+  if (!chosenBlob || chosenBlob.size > CHALLENGE_LIMITS.maxStoredFileBytes) {
+    throw new Error(
+      "Ảnh sau khi nén vẫn vượt quá giới hạn 2 MiB. Vui lòng chụp lại hoặc chọn ảnh nhẹ hơn.",
+    );
   }
 
-  const resizedFile = new File([blob], "evidence.jpg", { type: "image/jpeg" });
+  const resizedFile = new File([chosenBlob], "evidence.jpg", {
+    type: "image/jpeg",
+  });
   const previewDataUrl = await readAsDataUrl(resizedFile);
   return { file: resizedFile, previewDataUrl };
 }

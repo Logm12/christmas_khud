@@ -196,4 +196,52 @@ test.describe("Winter Lights 2026 Upgrade — Responsive & E2E QA", () => {
     await expect(page.getByTestId("submission-receipt-card")).toBeVisible();
     await expect(page.getByTestId("recovery-secret-card")).toBeVisible();
   });
+
+  test("M01 wish + M02 reflection + M03 tree decoration reaches 3/3 progress and elective switch preserves proofs", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // M01: send wish -> /received records M01
+    await page.goto("/send", { waitUntil: "load" });
+    await page.locator('input[name="title"]').fill("Lời chúc Giáng sinh ấm áp");
+    await page
+      .locator('textarea[name="message"]')
+      .fill("Chúc các bạn sinh viên VNU-IS một mùa thi thật bình an và nhiều niềm vui.");
+    await page.locator('input[name="sender_nickname"]').fill("Người bạn ẩn danh");
+    await page.locator('input[name="sender_real_name"]').fill("Nguyễn Văn Bình");
+    await page.locator('input[name="recipient_nickname"]').fill("Các bạn K66");
+    await page.locator('input[name="recipient_real_name"]').fill("Trần Thị Hoa");
+    await page.locator('input[name="sender_consent_reveal"]').check();
+    await page.getByRole("button", { name: "Gửi lời chúc ngay" }).click();
+    await page.waitForURL("**/received");
+    await expect(page.getByTestId("m01-receipt-card")).toBeVisible();
+
+    // M02: warm-winter reflection
+    await page.goto("/warm-winter", { waitUntil: "load" });
+    await page
+      .locator("#m02-reflection-input")
+      .fill("Chiến dịch Mùa đông ấm rất ý nghĩa và nhân văn.");
+    await page
+      .getByRole("button", { name: /Lưu câu trả lời & nhận biên nhận/i })
+      .click();
+    await expect(page.getByTestId("m02-receipt-card")).toBeVisible();
+
+    // M03: decorate tree & record completion
+    await page.goto("/christmas-tree", { waitUntil: "load" });
+    await page.locator("svg[role='img']").first().click({ position: { x: 140, y: 180 } });
+    await page
+      .getByRole("button", { name: /Lưu xác nhận cây thông/i })
+      .click();
+
+    // Verify 3/3 progress on /challenge when M03 is selected
+    await page.goto("/challenge", { waitUntil: "load" });
+    await page.getByRole("radio", { name: /Trang trí cây thông/i }).click();
+    await expect(page.getByText(/Tiến độ nhiệm vụ: 3 \/ 3/)).toBeVisible();
+
+    // Switch back to M04 -> M01 & M02 remain completed (2/3)
+    await page.getByRole("radio", { name: /Thả tim lời chúc/i }).click();
+    await expect(page.getByText(/Tiến độ nhiệm vụ: 2 \/ 3/)).toBeVisible();
+  });
 });

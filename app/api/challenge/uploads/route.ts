@@ -6,12 +6,14 @@ import {
 } from "@/lib/server/challenge-session";
 import { getChallengeStore } from "@/lib/server/challenge-store";
 import { assertValidOrigin } from "@/lib/server/csrf";
+import { getCampaignEnv } from "@/lib/server/env";
 import {
   handleRouteError,
   jsonNoStore,
   ServerApiError,
 } from "@/lib/server/errors";
 import {
+  deletePrivateEvidenceObject,
   generateRandomEvidenceObjectKey,
   storePrivateEvidenceObject,
 } from "@/lib/server/evidence-storage";
@@ -35,6 +37,15 @@ export async function POST(request: NextRequest) {
         code: "VALIDATION_ERROR",
         field: "mission",
         message: "Mã nhiệm vụ không hợp lệ.",
+      });
+    }
+
+    if (rawMission === "M03" && !getCampaignEnv().challenge.m03_available) {
+      throw new ServerApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        field: "mission",
+        message: "Nhiệm vụ trang trí cây thông (M03) hiện đang tạm đóng.",
       });
     }
 
@@ -80,16 +91,31 @@ export async function POST(request: NextRequest) {
     });
 
     const store = getChallengeStore();
-    const summary = await store.recordEvidenceFile({
-      ownerTokenHash: owner.ownerTokenHash,
-      mission: rawMission,
-      objectKey,
-      mimeType: verified.mimeType,
-      byteSize: verified.byteSize,
-      width: verified.width,
-      height: verified.height,
-      sha256: verified.sha256,
-    });
+    let summary;
+    try {
+      summary = await store.recordEvidenceFile({
+        ownerTokenHash: owner.ownerTokenHash,
+        mission: rawMission,
+        objectKey,
+        mimeType: verified.mimeType,
+        byteSize: verified.byteSize,
+        width: verified.width,
+        height: verified.height,
+        sha256: verified.sha256,
+      });
+    } catch (recordErr) {
+      // Only remove storage object when confirmed unreferenced; preserve on ambiguous check
+      let referenced = true;
+      try {
+        referenced = await store.isEvidenceObjectReferenced(objectKey);
+      } catch {
+        referenced = true;
+      }
+      if (!referenced) {
+        await deletePrivateEvidenceObject(objectKey).catch(() => undefined);
+      }
+      throw recordErr;
+    }
 
     return attachChallengeOwnerCookie(
       jsonNoStore({ file: summary }, { status: 201 }),

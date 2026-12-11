@@ -91,6 +91,18 @@ export async function POST(request: NextRequest) {
     }
 
     if (
+      parsed.data.selected_elective === "M03" &&
+      !env.challenge.m03_available
+    ) {
+      throw new ServerApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        field: "selected_elective",
+        message: "Nhiệm vụ trang trí cây thông (M03) hiện đang tạm đóng.",
+      });
+    }
+
+    if (
       parsed.data.selected_elective === "M04" &&
       (!parsed.data.m04_reason || !isValidShortAnswer(parsed.data.m04_reason))
     ) {

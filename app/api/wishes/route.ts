@@ -4,6 +4,11 @@ import {
   type CreateWishResponse,
   type WishListResponse,
 } from "@/shared/contracts";
+import {
+  attachChallengeOwnerCookie,
+  getOrCreateChallengeOwner,
+} from "@/lib/server/challenge-session";
+import { getChallengeStore } from "@/lib/server/challenge-store";
 import { getRevealStatus } from "@/lib/server/clock";
 import { assertValidOrigin } from "@/lib/server/csrf";
 import { getServerEnv } from "@/lib/server/env";
@@ -184,13 +189,34 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    let challengeOwner: ReturnType<typeof getOrCreateChallengeOwner> | null =
+      null;
+    try {
+      challengeOwner = getOrCreateChallengeOwner(request);
+      await getChallengeStore().upsertCompletion({
+        ownerTokenHash: challengeOwner.ownerTokenHash,
+        mission: "M01",
+        actionRef: `M01-${created.id.slice(0, 8).toUpperCase()}`,
+        proofStrength: "server_receipt",
+        shortAnswer: null,
+      });
+    } catch {
+      // Best-effort: never fail wish submission if Challenge DB migration is pending
+      challengeOwner = null;
+    }
+
     const payload: CreateWishResponse = {
       id: toWishId(created.id),
       status: "pending",
     };
 
-    const response = jsonNoStore(payload, { status: 201 });
-    return attachVisitorCookie(response, visitor);
+    const response = attachVisitorCookie(
+      jsonNoStore(payload, { status: 201 }),
+      visitor,
+    );
+    return challengeOwner
+      ? attachChallengeOwnerCookie(response, challengeOwner)
+      : response;
   } catch (error) {
     return handleRouteError(error);
   }

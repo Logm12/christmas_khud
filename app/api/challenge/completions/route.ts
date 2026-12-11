@@ -7,6 +7,7 @@ import {
 } from "@/lib/server/challenge-session";
 import { getChallengeStore } from "@/lib/server/challenge-store";
 import { assertValidOrigin } from "@/lib/server/csrf";
+import { getCampaignEnv } from "@/lib/server/env";
 import {
   handleRouteError,
   jsonNoStore,
@@ -33,6 +34,15 @@ export async function POST(request: NextRequest) {
     }
 
     const { mission, action_ref, short_answer, proof_strength } = parsed.data;
+
+    if (mission === "M03" && !getCampaignEnv().challenge.m03_available) {
+      throw new ServerApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        field: "mission",
+        message: "Nhiệm vụ trang trí cây thông (M03) hiện đang tạm đóng.",
+      });
+    }
 
     if (mission === "M02" || mission === "M04") {
       if (!short_answer || !isValidShortAnswer(short_answer)) {
