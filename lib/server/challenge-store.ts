@@ -30,6 +30,7 @@ import {
   hashRecoverySecret,
 } from "./challenge-session";
 import { getServerEnv } from "./env";
+import { ServerApiError } from "./errors";
 import { deletePrivateEvidenceObject } from "./evidence-storage";
 
 export interface StoredEvidenceFileRow {
@@ -848,6 +849,26 @@ export class InMemoryChallengeStore implements ChallengeStore {
  * Supabase-backed ChallengeStore using Migration 005 tables.
  * Used in staging/production when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are configured.
  */
+function assertSupabaseOk(
+  error: { code?: string; message?: string } | null,
+): void {
+  if (!error) return;
+  if (
+    error.code === "PGRST205" ||
+    error.code === "42P01" ||
+    error.message?.includes("challenge_drafts")
+  ) {
+    console.error(`[CHALLENGE_SCHEMA_MISSING] code=${error.code ?? "UNKNOWN"}`);
+    throw new ServerApiError({
+      status: 503,
+      code: "INTERNAL_ERROR",
+      message:
+        "Hệ thống thử thách đang chờ hoàn tất khởi tạo cơ sở dữ liệu (migration 005). Vui lòng thử lại sau.",
+    });
+  }
+  throw error;
+}
+
 export class SupabaseChallengeStore implements ChallengeStore {
   private client: SupabaseClient | null = null;
 
@@ -867,15 +888,16 @@ export class SupabaseChallengeStore implements ChallengeStore {
 
   async getOrCreateDraft(ownerTokenHash: string): Promise<ChallengeDraftState> {
     const db = this.db();
-    const { data: existing } = await db
+    const { data: existing, error: selectError } = await db
       .from("challenge_drafts")
       .select("*")
       .eq("owner_token_hash", ownerTokenHash)
       .maybeSingle();
+    assertSupabaseOk(selectError);
 
     let draftRow = existing as MemDraft | null;
     if (!draftRow) {
-      const { data: created, error } = await db
+      const { data: created, error: insertError } = await db
         .from("challenge_drafts")
         .insert({
           owner_token_hash: ownerTokenHash,
@@ -884,8 +906,18 @@ export class SupabaseChallengeStore implements ChallengeStore {
         })
         .select("*")
         .single();
-      if (error) throw error;
-      draftRow = created as MemDraft;
+      if (insertError?.code === "23505") {
+        const { data: retried, error: retryErr } = await db
+          .from("challenge_drafts")
+          .select("*")
+          .eq("owner_token_hash", ownerTokenHash)
+          .single();
+        assertSupabaseOk(retryErr);
+        draftRow = retried as MemDraft;
+      } else {
+        assertSupabaseOk(insertError);
+        draftRow = created as MemDraft;
+      }
     }
 
     return this.hydrateDraft(draftRow);

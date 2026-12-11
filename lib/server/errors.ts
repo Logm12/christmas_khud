@@ -135,7 +135,18 @@ export function handleRouteError(
   }
 
   const errorName = err instanceof Error ? err.name : "UnknownError";
-  console.error(`[API_ERROR] Unhandled ${errorName}`);
+  const errorCode =
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    typeof (err as { code?: unknown }).code === "string"
+      ? (err as { code: string }).code
+      : null;
+  console.error(
+    errorCode
+      ? `[API_ERROR] Unhandled ${errorName} code=${errorCode}`
+      : `[API_ERROR] Unhandled ${errorName}`,
+  );
 
   return errorResponse(
     new ServerApiError({
