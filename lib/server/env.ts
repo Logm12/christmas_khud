@@ -1,10 +1,18 @@
 import "server-only";
-import { REVEAL_AT_ISO, type DonationConfig } from "@/shared/contracts";
+import {
+  CHALLENGE_LIMITS,
+  REVEAL_AT_ISO,
+  type ChallengePublicConfig,
+  type DonationConfig,
+  type VerifiedDonationDetails,
+} from "@/shared/contracts";
 
 export interface CampaignEnv {
   revealAtIso: string;
   revealRecipientEnabled: boolean;
   donation: DonationConfig;
+  donationDetails?: VerifiedDonationDetails;
+  challenge: ChallengePublicConfig;
 }
 
 export interface ServerEnv {
@@ -97,6 +105,64 @@ export function getCampaignEnv(): CampaignEnv {
     : new Date(parsedRevealMs).toISOString();
 
   const donationEnabled = parseBool(process.env.DONATION_ENABLED, false);
+  const challengeEnabled = parseBool(process.env.CHALLENGE_ENABLED, true);
+  const m03Available = parseBool(process.env.CHALLENGE_M03_AVAILABLE, true);
+  const retentionApproved = parseBool(
+    process.env.CHALLENGE_RETENTION_APPROVED,
+    false,
+  );
+  const retentionDays = parsePositiveInt(
+    process.env.CHALLENGE_RETENTION_DAYS,
+    CHALLENGE_LIMITS.defaultRetentionDays,
+  );
+  const challengeCloseRaw = normalizeOptionalEnv(process.env.CHALLENGE_CLOSE_AT);
+  const challengeCloseAt =
+    challengeCloseRaw && !Number.isNaN(Date.parse(challengeCloseRaw))
+      ? new Date(Date.parse(challengeCloseRaw)).toISOString()
+      : null;
+
+  const donation: DonationConfig = {
+    enabled: donationEnabled,
+    qr_image_url: donationEnabled
+      ? (normalizeOptionalEnv(process.env.DONATION_QR_IMAGE_URL) ??
+        "/assets/campaign/warm-winter-qr.png")
+      : null,
+    recipient_unit: donationEnabled
+      ? (normalizeOptionalEnv(process.env.DONATION_RECIPIENT_UNIT) ??
+        "Đoàn Thanh niên Trường Quốc tế — ĐHQGHN")
+      : null,
+    account_holder: donationEnabled
+      ? (normalizeOptionalEnv(process.env.DONATION_ACCOUNT_HOLDER) ??
+        "DOAN THANH NIEN TRUONG QUOC TE DHQGHN")
+      : null,
+    transfer_note: donationEnabled
+      ? (normalizeOptionalEnv(process.env.DONATION_TRANSFER_NOTE) ??
+        "UHMDA2026 - Họ và tên - Mã sinh viên (nếu có) - Chi đoàn (nếu có)")
+      : null,
+    official_source_url: donationEnabled
+      ? (normalizeOptionalEnv(process.env.DONATION_OFFICIAL_SOURCE_URL) ??
+        "https://youth.isvnu.vn")
+      : null,
+  };
+
+  const donationDetails: VerifiedDonationDetails | undefined = donationEnabled
+    ? {
+        bank_name:
+          normalizeOptionalEnv(process.env.DONATION_BANK_NAME) ?? "BIDV",
+        account_number:
+          normalizeOptionalEnv(process.env.DONATION_ACCOUNT_NUMBER) ??
+          "2601686383",
+        official_email:
+          normalizeOptionalEnv(process.env.DONATION_OFFICIAL_EMAIL) ??
+          "dtn.bantn@vnuis.edu.vn",
+        official_facebook_url:
+          normalizeOptionalEnv(process.env.DONATION_OFFICIAL_FACEBOOK_URL) ??
+          "https://fb.com/Youth.vnuis",
+        verified_provenance:
+          normalizeOptionalEnv(process.env.DONATION_VERIFIED_PROVENANCE) ??
+          "VNU-IS Youth Union Official Fundraising Poster (11/12/2026)",
+      }
+    : undefined;
 
   return {
     revealAtIso,
@@ -104,23 +170,17 @@ export function getCampaignEnv(): CampaignEnv {
       process.env.REVEAL_RECIPIENT_ENABLED,
       true,
     ),
-    donation: {
-      enabled: donationEnabled,
-      qr_image_url: donationEnabled
-        ? normalizeOptionalEnv(process.env.DONATION_QR_IMAGE_URL)
-        : null,
-      recipient_unit: donationEnabled
-        ? normalizeOptionalEnv(process.env.DONATION_RECIPIENT_UNIT)
-        : null,
-      account_holder: donationEnabled
-        ? normalizeOptionalEnv(process.env.DONATION_ACCOUNT_HOLDER)
-        : null,
-      transfer_note: donationEnabled
-        ? normalizeOptionalEnv(process.env.DONATION_TRANSFER_NOTE)
-        : null,
-      official_source_url: donationEnabled
-        ? normalizeOptionalEnv(process.env.DONATION_OFFICIAL_SOURCE_URL)
-        : null,
+    donation,
+    donationDetails,
+    challenge: {
+      enabled: challengeEnabled,
+      m03_available: m03Available,
+      close_at: challengeCloseAt,
+      policy_version:
+        normalizeOptionalEnv(process.env.CHALLENGE_POLICY_VERSION) ??
+        CHALLENGE_LIMITS.defaultPolicyVersion,
+      retention_days: retentionDays,
+      retention_approved: retentionApproved,
     },
   };
 }

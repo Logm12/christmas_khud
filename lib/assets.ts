@@ -20,6 +20,11 @@ export const ASSETS = {
     },
   },
   illustrations: {
+    warmWinterQr: {
+      src: "/assets/campaign/warm-winter-qr.png",
+      width: 512,
+      height: 512,
+    },
     postboxLetter: {
       src: "/assets/illustrations/postbox-letter.webp",
       width: 960,

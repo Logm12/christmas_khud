@@ -39,6 +39,7 @@ export interface MockAdapterOptions {
   revealAt?: string;
   nodeEnv?: string;
   blockedKeywords?: string[];
+  donationEnabled?: boolean;
 }
 
 interface StoredWish {
@@ -288,17 +289,50 @@ export function createMockApiTransport(
 
       // GET /config
       if (method === "GET" && pathname === "/config") {
+        const donationEnabled =
+          options.donationEnabled ??
+          process.env.NEXT_PUBLIC_DONATION_ENABLED === "true";
         const config: CampaignConfig = {
           server_time: getNow().toISOString(),
           reveal_at: revealAt,
           revealed: isRevealed(),
-          donation: {
-            enabled: false,
-            qr_image_url: null,
-            recipient_unit: null,
-            account_holder: null,
-            transfer_note: null,
-            official_source_url: null,
+          donation: donationEnabled
+            ? {
+                enabled: true,
+                qr_image_url: "/assets/campaign/warm-winter-qr.png",
+                recipient_unit: "Đoàn Thanh niên Trường Quốc tế — ĐHQGHN",
+                account_holder: "DOAN THANH NIEN TRUONG QUOC TE DHQGHN",
+                transfer_note:
+                  "UHMDA2026 - Họ và tên - Mã sinh viên (nếu có) - Chi đoàn (nếu có)",
+                official_source_url: "https://youth.isvnu.vn",
+              }
+            : {
+                enabled: false,
+                qr_image_url: null,
+                recipient_unit: null,
+                account_holder: null,
+                transfer_note: null,
+                official_source_url: null,
+              },
+          ...(donationEnabled
+            ? {
+                donation_details: {
+                  bank_name: "BIDV",
+                  account_number: "2601686383",
+                  official_email: "dtn.bantn@vnuis.edu.vn",
+                  official_facebook_url: "https://fb.com/Youth.vnuis",
+                  verified_provenance:
+                    "VNU-IS Youth Union Official Fundraising Poster (11/12/2026)",
+                },
+              }
+            : {}),
+          challenge: {
+            enabled: true,
+            m03_available: true,
+            close_at: null,
+            policy_version: "2026.1",
+            retention_days: 90,
+            retention_approved: false,
           },
         };
         return config as T;

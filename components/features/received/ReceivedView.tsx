@@ -76,11 +76,32 @@ export function ReceivedView() {
             </p>
           </div>
 
+          <Card
+            data-testid="m01-receipt-card"
+            className="wl-light-up w-full space-y-2 border-2 border-success/50 bg-card text-left"
+          >
+            <p className="text-xs font-bold uppercase tracking-wide text-success">
+              {t.received.receiptPendingStatus}
+            </p>
+            <p className="text-sm text-ink">
+              {t.received.receiptRefLabel}:{" "}
+              <code className="rounded bg-page px-2 py-0.5 font-mono font-bold text-ink">
+                M01-{receipt.id.slice(0, 8).toUpperCase()}
+              </code>
+            </p>
+            <p className="text-xs text-ink-muted">
+              {t.received.receiptScreenshotHint}
+            </p>
+          </Card>
+
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <ButtonLink href="/challenge" variant="primary">
+              {t.received.challengeLink}
+            </ButtonLink>
             <ButtonLink href="/wall" variant="secondary">
               {t.received.viewWall}
             </ButtonLink>
-            <ButtonLink href="/send" variant="primary">
+            <ButtonLink href="/send" variant="ghost">
               {t.received.sendAnother}
             </ButtonLink>
           </div>

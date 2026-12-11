@@ -181,13 +181,29 @@
   animation: wl-fairy-twinkle 2.6s ease-in-out 1.3s infinite;
 }
 
+@keyframes wl-gentle-light-up {
+  from {
+    opacity: 0.75;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.wl-light-up {
+  animation: wl-gentle-light-up 280ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wl-snowfall {
     display: none;
   }
 
   .wl-twinkle,
-  .wl-twinkle-delay {
+  .wl-twinkle-delay,
+  .wl-light-up {
     animation: none;
   }
 }

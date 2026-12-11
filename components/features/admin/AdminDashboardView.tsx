@@ -13,6 +13,7 @@ import {
 } from "@/shared/contracts";
 import { AdminHeader } from "./AdminHeader";
 import { AdminReportCard } from "./AdminReportCard";
+import { AdminSubmissionsPanel } from "./AdminSubmissionsPanel";
 import { AdminWishCard } from "./AdminWishCard";
 import {
   useAdminModeration,
@@ -46,6 +47,9 @@ export function AdminDashboardView() {
   const mod = useAdminModeration(session.authenticated);
 
   const [loggingOut, setLoggingOut] = useState(false);
+  const [viewMode, setViewMode] = useState<"moderation" | "submissions">(
+    "moderation",
+  );
   const [confirmAction, setConfirmAction] =
     useState<PendingDestructiveAction | null>(null);
 
@@ -93,15 +97,18 @@ export function AdminDashboardView() {
           <div
             role="tablist"
             aria-label={t.admin.dashboardTitle}
-            className="inline-flex rounded-[var(--radius-control)] border border-border bg-card p-1"
+            className="inline-flex flex-wrap rounded-[var(--radius-control)] border border-border bg-card p-1"
           >
             <button
               type="button"
               role="tab"
-              aria-selected={mod.tab === "wishes"}
-              onClick={() => mod.setTab("wishes")}
+              aria-selected={viewMode === "moderation" && mod.tab === "wishes"}
+              onClick={() => {
+                setViewMode("moderation");
+                mod.setTab("wishes");
+              }}
               className={`min-h-11 cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-4 text-sm font-semibold transition-colors ${
-                mod.tab === "wishes"
+                viewMode === "moderation" && mod.tab === "wishes"
                   ? "bg-primary text-on-primary"
                   : "text-ink-muted hover:text-ink"
               }`}
@@ -111,19 +118,39 @@ export function AdminDashboardView() {
             <button
               type="button"
               role="tab"
-              aria-selected={mod.tab === "reports"}
-              onClick={() => mod.setTab("reports")}
+              aria-selected={viewMode === "moderation" && mod.tab === "reports"}
+              onClick={() => {
+                setViewMode("moderation");
+                mod.setTab("reports");
+              }}
               className={`min-h-11 cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-4 text-sm font-semibold transition-colors ${
-                mod.tab === "reports"
+                viewMode === "moderation" && mod.tab === "reports"
                   ? "bg-primary text-on-primary"
                   : "text-ink-muted hover:text-ink"
               }`}
             >
               {t.admin.tabReports}
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "submissions"}
+              onClick={() => setViewMode("submissions")}
+              className={`min-h-11 cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-4 text-sm font-semibold transition-colors ${
+                viewMode === "submissions"
+                  ? "bg-primary text-on-primary"
+                  : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              {t.admin.tabSubmissions}
+            </button>
           </div>
 
-          {mod.tab === "wishes" ? (
+          {viewMode === "submissions" ? (
+            <AdminSubmissionsPanel enabled={session.authenticated} />
+          ) : (
+            <>
+              {mod.tab === "wishes" ? (
             <div className="flex flex-wrap gap-2">
               {WISH_FILTERS.map((status) => (
                 <Button
@@ -200,6 +227,8 @@ export function AdminDashboardView() {
               </Button>
             </div>
           ) : null}
+            </>
+          )}
         </Container>
       </main>
 
