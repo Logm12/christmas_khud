@@ -88,11 +88,15 @@ function DetailBody({
           {t.admin.submissions.answersHeading}
         </h3>
         <div className="rounded-[var(--radius-control)] border border-border bg-page p-3 text-xs leading-relaxed text-ink">
-          <p className="font-semibold text-ink-muted">M02:</p>
+          <p className="font-semibold text-ink-muted">
+            {t.warmWinter.m02PromptLabel}
+          </p>
           <p>{detail.m02_answer}</p>
           {detail.m04_reason ? (
             <div className="mt-2 border-t border-border/60 pt-2">
-              <p className="font-semibold text-ink-muted">M04:</p>
+              <p className="font-semibold text-ink-muted">
+                {t.challenge.m04ReasonLabel}
+              </p>
               <p>{detail.m04_reason}</p>
             </div>
           ) : null}
