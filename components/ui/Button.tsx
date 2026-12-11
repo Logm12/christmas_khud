@@ -35,7 +35,7 @@ export function buttonClasses({
   className = "",
 }: ButtonStyleOptions = {}): string {
   return [
-    "inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] whitespace-nowrap select-none cursor-pointer",
+    "inline-flex max-w-full items-center justify-center gap-2 rounded-[var(--radius-control)] whitespace-normal text-center sm:whitespace-nowrap select-none cursor-pointer",
     "motion-safe:transition-colors motion-safe:transition-transform motion-safe:active:scale-[0.98]",
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size],

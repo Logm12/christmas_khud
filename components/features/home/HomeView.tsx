@@ -135,6 +135,21 @@ export function HomeView() {
               </ButtonLink>
             </Card>
           </Reveal>
+
+          {/* Winter Lights Challenge entry */}
+          <Card className="flex flex-col items-start justify-between gap-4 border border-border bg-surface-soft/75 sm:flex-row sm:items-center">
+            <div className="space-y-1">
+              <h2 className="font-heading text-xl font-bold text-ink">
+                {t.home.challengeStripTitle}
+              </h2>
+              <p className="text-sm text-ink-muted">
+                {t.home.challengeStripBody}
+              </p>
+            </div>
+            <ButtonLink href="/challenge" variant="primary" className="shrink-0">
+              {t.home.challengeStripCta}
+            </ButtonLink>
+          </Card>
         </Container>
       </section>
     </div>

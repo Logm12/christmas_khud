@@ -24,6 +24,8 @@ export async function GET(request: NextRequest) {
         transfer_note: env.donation.transfer_note,
         official_source_url: env.donation.official_source_url,
       },
+      ...(env.donationDetails ? { donation_details: env.donationDetails } : {}),
+      challenge: env.challenge,
     };
 
     return jsonNoStore(payload, { status: 200 });

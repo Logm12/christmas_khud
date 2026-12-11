@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { GarlandDecor } from "@/components/effects/GarlandDecor";
 import { Container } from "@/components/layout/Container";
 import { useLanguage } from "@/components/providers/LanguageProvider";
@@ -14,6 +15,41 @@ import { useChristmasTree } from "./useChristmasTree";
 export function ChristmasTreeView() {
   const { t } = useLanguage();
   const tree = useChristmasTree();
+  const [m03Ref, setM03Ref] = useState<string | null>(null);
+  const [recordingM03, setRecordingM03] = useState(false);
+
+  const handleRecordM03 = async () => {
+    if (tree.tree.ornaments.length === 0 || recordingM03) return;
+    setRecordingM03(true);
+    const ref = `M03-${Date.now().toString(36).toUpperCase()}`;
+    try {
+      if (process.env.NEXT_PUBLIC_USE_MOCK_API !== "true") {
+        await fetch("/api/challenge/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mission: "M03",
+            action_ref: ref,
+            proof_strength: "manual_screenshot",
+          }),
+        });
+      } else {
+        window.sessionStorage.setItem(
+          "wl_m03_receipt_preview",
+          JSON.stringify({
+            mission: "M03",
+            action_ref: ref,
+            proof_strength: "manual_screenshot",
+            short_answer: null,
+            completed_at: new Date().toISOString(),
+          }),
+        );
+      }
+      setM03Ref(ref);
+    } finally {
+      setRecordingM03(false);
+    }
+  };
 
   return (
     <div className="wl-grid-paper flex flex-1 flex-col pb-12 sm:pb-16">
@@ -62,6 +98,49 @@ export function ChristmasTreeView() {
             <p className="text-center text-xs text-ink-muted">
               {t.tree.keyboardHint}
             </p>
+
+            <div className="space-y-3 border-t border-border/70 pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  loading={recordingM03}
+                  disabled={tree.tree.ornaments.length === 0 || recordingM03}
+                  onClick={() => void handleRecordM03()}
+                >
+                  {t.tree.m03RecordButton}
+                </Button>
+                {tree.tree.ornaments.length === 0 ? (
+                  <p className="text-xs text-ink-muted">
+                    {t.tree.m03NeedOrnamentHint}
+                  </p>
+                ) : null}
+              </div>
+
+              {m03Ref ? (
+                <div
+                  role="status"
+                  data-testid="m03-receipt-card"
+                  className="wl-light-up space-y-2 rounded-[var(--radius-control)] border-2 border-success/50 bg-page p-3"
+                >
+                  <div className="flex items-center gap-2 text-success">
+                    <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+                    <p className="text-sm font-bold">{t.tree.m03ReceiptTitle}</p>
+                  </div>
+                  <p className="text-xs text-ink">
+                    {t.tree.m03ReceiptCodeLabel}:{" "}
+                    <code className="font-mono font-bold">{m03Ref}</code>
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    {t.tree.m03ReceiptInstruction}
+                  </p>
+                  <ButtonLink href="/challenge" variant="secondary" size="sm">
+                    {t.tree.m03ToChallengeCta}
+                  </ButtonLink>
+                </div>
+              ) : null}
+            </div>
           </Card>
 
           <div className="space-y-6">
