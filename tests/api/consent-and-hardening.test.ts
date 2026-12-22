@@ -4,7 +4,7 @@ import { POST as adminLoginPOST } from "@/app/api/admin/login/route";
 import { GET as adminSessionGET } from "@/app/api/admin/session/route";
 import { PATCH as adminWishModeratePATCH } from "@/app/api/admin/wishes/[id]/route";
 import { POST as adminResendConsentPOST } from "@/app/api/admin/wishes/[id]/resend-consent/route";
-import { GET as adminWishesGET } from "@/app/api/admin/wishes/route";
+import { GET as adminWishesGET, PATCH as adminWishesBulkPATCH } from "@/app/api/admin/wishes/route";
 import { GET as consentGET, POST as consentPOST } from "@/app/api/consent/route";
 import { GET as wishesGET, POST as wishesPOST } from "@/app/api/wishes/route";
 import {
@@ -410,5 +410,94 @@ describe("P0 Recipient Email Consent & P1 Security Hardening", () => {
     const mintedCookie = extractSetCookieValue(wishRes, VISITOR_COOKIE_NAME);
     expect(mintedCookie).toMatch(/^[a-f0-9]{64}\.[a-f0-9]{32}$/);
     expect(mintedCookie).not.toBe("f".repeat(64));
+  });
+
+  it("sends consent emails on bulk approve only for wishes with recipient_email and sends none on bulk reject", async () => {
+    await wishesPOST(
+      makeRequest("/api/wishes", {
+        method: "POST",
+        headers: { "idempotency-key": "bulk-consent-0001" },
+        ip: "10.23.0.1",
+        body: {
+          title: "Wish with email",
+          message: "Chúc cậu một mùa đông ấm áp.",
+          sender_nickname: "Nắng Sớm",
+          sender_real_name: "Nguyễn A",
+          recipient_nickname: "Mây Chiều",
+          recipient_real_name: "Trần B",
+          recipient_email: "maychieu@example.test",
+          sender_consent_reveal: true,
+        },
+      }),
+    );
+    await wishesPOST(
+      makeRequest("/api/wishes", {
+        method: "POST",
+        headers: { "idempotency-key": "bulk-consent-0002" },
+        ip: "10.23.0.2",
+        body: {
+          title: "Wish without email",
+          message: "Chúc cậu thật nhiều niềm vui.",
+          sender_nickname: "Gió Đêm",
+          sender_real_name: "Phạm C",
+          recipient_nickname: "Tuyết Rơi",
+          recipient_real_name: "Lê D",
+          recipient_email: null,
+          sender_consent_reveal: true,
+        },
+      }),
+    );
+
+    expect(sentEmails).toHaveLength(0);
+
+    const approveRes = await adminWishesBulkPATCH(
+      makeRequest("/api/admin/wishes", {
+        method: "PATCH",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        body: { action: "approve" },
+      }),
+    );
+    expect(approveRes.status).toBe(200);
+    expect(await approveRes.json()).toEqual({
+      action: "approve",
+      status: "approved",
+      updated_count: 2,
+    });
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.to).toBe("maychieu@example.test");
+
+    sentEmails = [];
+    await wishesPOST(
+      makeRequest("/api/wishes", {
+        method: "POST",
+        headers: { "idempotency-key": "bulk-consent-0003" },
+        ip: "10.23.0.3",
+        body: {
+          title: "Wish to reject",
+          message: "Chúc cậu thi tốt.",
+          sender_nickname: "Đèn Vàng",
+          sender_real_name: "Hoàng E",
+          recipient_nickname: "Sao Bắc",
+          recipient_real_name: "Đỗ F",
+          recipient_email: "saobac@example.test",
+          sender_consent_reveal: true,
+        },
+      }),
+    );
+
+    const rejectRes = await adminWishesBulkPATCH(
+      makeRequest("/api/admin/wishes", {
+        method: "PATCH",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        body: { action: "reject" },
+      }),
+    );
+    expect(rejectRes.status).toBe(200);
+    expect(await rejectRes.json()).toEqual({
+      action: "reject",
+      status: "rejected",
+      updated_count: 1,
+    });
+    expect(sentEmails).toHaveLength(0);
   });
 });

@@ -268,19 +268,24 @@ export interface Dictionary {
     reportReasonPrefix: string;
     actions: {
       approve: string;
+      approveAll: string;
       reject: string;
+      rejectAll: string;
       hide: string;
       delete: string;
       retain: string;
       resendConsent: string;
     };
     confirmTitle: string;
-    confirmBody: Record<"reject" | "hide" | "delete", string>;
+    confirmBody: Record<"reject" | "hide" | "delete" | "approveAll" | "rejectAll", string>;
     confirmSubmit: string;
     confirmCancel: string;
     emptyWishes: string;
     emptyReports: string;
     actionSuccess: string;
+    bulkApproveSuccess: string;
+    bulkRejectSuccess: string;
+    bulkEmptyToast: string;
     resendConsentSuccess: string;
     resendConsentSkipped: string;
     sessionExpired: string;

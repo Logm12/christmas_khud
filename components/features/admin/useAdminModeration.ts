@@ -11,6 +11,7 @@ import {
   getLocalizedApiErrorMessage,
   type AdminReportGroup,
   type AdminReportModerationAction,
+  type AdminWishBulkModerationAction,
   type AdminWishItem,
   type AdminWishModerationAction,
   type WishId,
@@ -35,6 +36,8 @@ export function useAdminModeration(enabled: boolean) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [busyWishId, setBusyWishId] = useState<WishId | null>(null);
+  const [bulkAction, setBulkAction] =
+    useState<AdminWishBulkModerationAction | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -143,7 +146,7 @@ export function useAdminModeration(enabled: boolean) {
 
   const moderateWish = useCallback(
     async (wishId: WishId, action: AdminWishModerationAction) => {
-      if (busyWishId) return;
+      if (busyWishId || bulkAction) return;
       setBusyWishId(wishId);
       try {
         await apiClient.adminModerateWish(wishId, { action });
@@ -158,12 +161,63 @@ export function useAdminModeration(enabled: boolean) {
         setBusyWishId(null);
       }
     },
-    [busyWishId, fetchCurrent, handleApiError, t.admin.actionSuccess, toast]
+    [
+      bulkAction,
+      busyWishId,
+      fetchCurrent,
+      handleApiError,
+      t.admin.actionSuccess,
+      toast,
+    ]
+  );
+
+  const bulkModeratePendingWishes = useCallback(
+    async (action: AdminWishBulkModerationAction) => {
+      if (busyWishId || bulkAction) return;
+      setBulkAction(action);
+      try {
+        const res = await apiClient.adminBulkModerateWishes({ action });
+        if (res.updated_count === 0) {
+          toast({ message: t.admin.bulkEmptyToast, variant: "info" });
+        } else if (action === "approve") {
+          toast({
+            message: t.admin.bulkApproveSuccess.replace(
+              "{count}",
+              String(res.updated_count)
+            ),
+            variant: "success",
+          });
+        } else {
+          toast({
+            message: t.admin.bulkRejectSuccess.replace(
+              "{count}",
+              String(res.updated_count)
+            ),
+            variant: "success",
+          });
+        }
+        await fetchCurrent();
+      } catch (err: unknown) {
+        handleApiError(err, true);
+      } finally {
+        setBulkAction(null);
+      }
+    },
+    [
+      bulkAction,
+      busyWishId,
+      fetchCurrent,
+      handleApiError,
+      t.admin.bulkApproveSuccess,
+      t.admin.bulkEmptyToast,
+      t.admin.bulkRejectSuccess,
+      toast,
+    ]
   );
 
   const moderateReports = useCallback(
     async (wishId: WishId, action: AdminReportModerationAction) => {
-      if (busyWishId) return;
+      if (busyWishId || bulkAction) return;
       setBusyWishId(wishId);
       try {
         await apiClient.adminModerateReports(wishId, { action });
@@ -178,12 +232,19 @@ export function useAdminModeration(enabled: boolean) {
         setBusyWishId(null);
       }
     },
-    [busyWishId, fetchCurrent, handleApiError, t.admin.actionSuccess, toast]
+    [
+      bulkAction,
+      busyWishId,
+      fetchCurrent,
+      handleApiError,
+      t.admin.actionSuccess,
+      toast,
+    ]
   );
 
   const resendConsent = useCallback(
     async (wishId: WishId) => {
-      if (busyWishId) return;
+      if (busyWishId || bulkAction) return;
       setBusyWishId(wishId);
       try {
         const res = await apiClient.adminResendConsent(wishId);
@@ -203,6 +264,7 @@ export function useAdminModeration(enabled: boolean) {
       }
     },
     [
+      bulkAction,
       busyWishId,
       fetchCurrent,
       handleApiError,
@@ -224,9 +286,11 @@ export function useAdminModeration(enabled: boolean) {
     loadingMore,
     error,
     busyWishId,
+    bulkAction,
     refresh: fetchCurrent,
     loadMore,
     moderateWish,
+    bulkModeratePendingWishes,
     moderateReports,
     resendConsent,
   };

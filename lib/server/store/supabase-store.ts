@@ -6,6 +6,7 @@ import {
   type AdminReportGroup,
   type AdminReportItem,
   type AdminReportModerationAction,
+  type AdminWishBulkModerationAction,
   type AdminWishItem,
   type AdminWishModerationAction,
   type RecipientConsentLookupStatus,
@@ -25,6 +26,7 @@ import type {
   AdminAuthSignInResult,
   AdminAuthVerifyResult,
   BackendStore,
+  BulkModerateWishesResult,
   CreateReportStoreResult,
   CreateWishStoreResult,
   LikeMutationResult,
@@ -581,6 +583,46 @@ export class SupabaseBackendStore implements BackendStore {
         | "NOT_FOUND"
         | "CONFLICT",
       new_status: (row?.new_status as WishStatus | null) ?? null,
+    };
+  }
+
+  async bulkModeratePendingWishes(params: {
+    action: AdminWishBulkModerationAction;
+    actorId: string;
+  }): Promise<BulkModerateWishesResult> {
+    const db = this.getServiceClient();
+    const nextStatus = params.action === "approve" ? "approved" : "rejected";
+    const updatePayload =
+      params.action === "approve"
+        ? { status: "approved", published_at: new Date().toISOString() }
+        : { status: "rejected" };
+
+    const { data, error } = await db
+      .from("wishes")
+      .update(updatePayload)
+      .eq("status", "pending")
+      .select("id");
+
+    if (error) throw error;
+
+    const updatedIds = (data ?? []).map((row) => row.id as string);
+    if (updatedIds.length > 0) {
+      await this.writeAuditLog({
+        actorId: params.actorId,
+        action: `wish.bulk_${params.action}`,
+        targetType: "wish",
+        targetId: null,
+        metadata: {
+          from_status: "pending",
+          to_status: nextStatus,
+          updated_count: updatedIds.length,
+        },
+      });
+    }
+
+    return {
+      updated_ids: updatedIds,
+      new_status: nextStatus,
     };
   }
 

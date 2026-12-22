@@ -13,6 +13,8 @@ import {
   type AdminReportModerationResponse,
   type AdminResendConsentResponse,
   type AdminSessionResponse,
+  type AdminWishBulkModerationRequest,
+  type AdminWishBulkModerationResponse,
   type AdminWishItem,
   type AdminWishModerationRequest,
   type AdminWishModerationResponse,
@@ -606,6 +608,41 @@ export function createMockApiTransport(
           items: page.items.map(toAdminWish),
           next_cursor: page.next_cursor,
         } as T;
+      }
+
+      // Admin bulk moderate pending wishes
+      if (method === "PATCH" && pathname === "/admin/wishes") {
+        requireAdmin();
+        const reqBody = body as AdminWishBulkModerationRequest | undefined;
+        const action = reqBody?.action;
+        if (action !== "approve" && action !== "reject") {
+          throw new ApiError({
+            code: "VALIDATION_ERROR",
+            status: 422,
+            field: "action",
+            message: "Invalid bulk moderation action.",
+          });
+        }
+
+        const nextStatus = action === "approve" ? "approved" : "rejected";
+        const nowIso = getNow().toISOString();
+        let updatedCount = 0;
+
+        for (const wish of wishes) {
+          if (wish.status !== "pending") continue;
+          wish.status = nextStatus;
+          if (nextStatus === "approved") {
+            wish.published_at = wish.published_at ?? nowIso;
+          }
+          updatedCount += 1;
+        }
+
+        const res: AdminWishBulkModerationResponse = {
+          action,
+          status: nextStatus,
+          updated_count: updatedCount,
+        };
+        return res as T;
       }
 
       // Admin moderate wish

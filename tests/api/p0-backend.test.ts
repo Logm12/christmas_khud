@@ -5,6 +5,7 @@ import {
   parseAdminReportListResponse,
   parseAdminReportModerationResponse,
   parseAdminSessionResponse,
+  parseAdminWishBulkModerationResponse,
   parseAdminWishListResponse,
   parseAdminWishModerationResponse,
   parseCampaignConfig,
@@ -19,7 +20,10 @@ import { PATCH as adminReportResolvePATCH } from "@/app/api/admin/reports/[wishI
 import { GET as adminReportsGET } from "@/app/api/admin/reports/route";
 import { GET as adminSessionGET } from "@/app/api/admin/session/route";
 import { PATCH as adminWishModeratePATCH } from "@/app/api/admin/wishes/[id]/route";
-import { GET as adminWishesGET } from "@/app/api/admin/wishes/route";
+import {
+  GET as adminWishesGET,
+  PATCH as adminWishesBulkPATCH,
+} from "@/app/api/admin/wishes/route";
 import { GET as configGET } from "@/app/api/config/route";
 import {
   DELETE as wishLikeDELETE,
@@ -681,5 +685,185 @@ describe("P0-5: Admin Auth, Allowlist, Pagination & Brute-Force Protection", () 
       }),
     );
     expect(throttled.status).toBe(429);
+  });
+});
+
+describe("Admin Bulk Wish Moderation (PATCH /api/admin/wishes)", () => {
+  async function createWish(key: string, ip: string, title: string) {
+    const res = await wishesPOST(
+      makeRequest("/api/wishes", {
+        method: "POST",
+        headers: { "idempotency-key": key },
+        ip,
+        body: validWishBody({ title }),
+      }),
+    );
+    return parseCreateWishResponse(await res.json()).id;
+  }
+
+  it("rejects unauthenticated requests with 401 and invalid payloads with 422", async () => {
+    const unauthRes = await adminWishesBulkPATCH(
+      makeRequest("/api/admin/wishes", {
+        method: "PATCH",
+        body: { action: "approve" },
+      }),
+    );
+    expect(unauthRes.status).toBe(401);
+
+    const invalidActionRes = await adminWishesBulkPATCH(
+      makeRequest("/api/admin/wishes", {
+        method: "PATCH",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        body: { action: "delete" },
+      }),
+    );
+    expect(invalidActionRes.status).toBe(422);
+    expect((await invalidActionRes.json()).error.code).toBe("VALIDATION_ERROR");
+
+    const extraFieldRes = await adminWishesBulkPATCH(
+      makeRequest("/api/admin/wishes", {
+        method: "PATCH",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        body: { action: "approve", extra: true },
+      }),
+    );
+    expect(extraFieldRes.status).toBe(422);
+    expect((await extraFieldRes.json()).error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("approves only pending wishes, sets published_at, logs audit, and returns 0 when repeated", async () => {
+    const pending1 = await createWish("bulk-app-0001", "10.30.0.1", "Pending 1");
+    const pending2 = await createWish("bulk-app-0002", "10.30.0.2", "Pending 2");
+    const approvedExisting = await createWish(
+      "bulk-app-0003",
+      "10.30.0.3",
+      "Already Approved",
+    );
+    const hiddenExisting = await createWish(
+      "bulk-app-0004",
+      "10.30.0.4",
+      "Already Hidden",
+    );
+
+    await adminWishModeratePATCH(
+      makeRequest(`/api/admin/wishes/${approvedExisting}`, {
+        method: "PATCH",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        body: { action: "approve" },
+      }),
+      { params: Promise.resolve({ id: approvedExisting }) },
+    );
+    await adminWishModeratePATCH(
+      makeRequest(`/api/admin/wishes/${hiddenExisting}`, {
+        method: "PATCH",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        body: { action: "approve" },
+      }),
+      { params: Promise.resolve({ id: hiddenExisting }) },
+    );
+    await adminWishModeratePATCH(
+      makeRequest(`/api/admin/wishes/${hiddenExisting}`, {
+        method: "PATCH",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        body: { action: "hide" },
+      }),
+      { params: Promise.resolve({ id: hiddenExisting }) },
+    );
+
+    const res = await adminWishesBulkPATCH(
+      makeRequest("/api/admin/wishes", {
+        method: "PATCH",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        body: { action: "approve" },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(parseAdminWishBulkModerationResponse(await res.json())).toEqual({
+      action: "approve",
+      status: "approved",
+      updated_count: 2,
+    });
+
+    expect(store.wishes.get(pending1)?.status).toBe("approved");
+    expect(store.wishes.get(pending1)?.published_at).toBeTruthy();
+    expect(store.wishes.get(pending2)?.status).toBe("approved");
+    expect(store.wishes.get(pending2)?.published_at).toBeTruthy();
+    expect(store.wishes.get(approvedExisting)?.status).toBe("approved");
+    expect(store.wishes.get(hiddenExisting)?.status).toBe("hidden");
+
+    const auditEntry = store.auditLogs.find(
+      (log) => log.action === "wish.bulk_approve",
+    );
+    expect(auditEntry).toBeTruthy();
+    expect(auditEntry?.target_id).toBeNull();
+    expect(auditEntry?.metadata).toMatchObject({
+      from_status: "pending",
+      to_status: "approved",
+      updated_count: 2,
+    });
+
+    const repeatRes = await adminWishesBulkPATCH(
+      makeRequest("/api/admin/wishes", {
+        method: "PATCH",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        body: { action: "approve" },
+      }),
+    );
+    expect(repeatRes.status).toBe(200);
+    expect(parseAdminWishBulkModerationResponse(await repeatRes.json())).toEqual(
+      {
+        action: "approve",
+        status: "approved",
+        updated_count: 0,
+      },
+    );
+  });
+
+  it("rejects only pending wishes and leaves approved/hidden wishes untouched", async () => {
+    const pending1 = await createWish("bulk-rej-0001", "10.31.0.1", "Pending R1");
+    const pending2 = await createWish("bulk-rej-0002", "10.31.0.2", "Pending R2");
+    const approvedExisting = await createWish(
+      "bulk-rej-0003",
+      "10.31.0.3",
+      "Keep Approved",
+    );
+
+    await adminWishModeratePATCH(
+      makeRequest(`/api/admin/wishes/${approvedExisting}`, {
+        method: "PATCH",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        body: { action: "approve" },
+      }),
+      { params: Promise.resolve({ id: approvedExisting }) },
+    );
+
+    const res = await adminWishesBulkPATCH(
+      makeRequest("/api/admin/wishes", {
+        method: "PATCH",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        body: { action: "reject" },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(parseAdminWishBulkModerationResponse(await res.json())).toEqual({
+      action: "reject",
+      status: "rejected",
+      updated_count: 2,
+    });
+
+    expect(store.wishes.get(pending1)?.status).toBe("rejected");
+    expect(store.wishes.get(pending2)?.status).toBe("rejected");
+    expect(store.wishes.get(approvedExisting)?.status).toBe("approved");
+
+    const auditEntry = store.auditLogs.find(
+      (log) => log.action === "wish.bulk_reject",
+    );
+    expect(auditEntry).toBeTruthy();
+    expect(auditEntry?.target_id).toBeNull();
+    expect(auditEntry?.metadata).toMatchObject({
+      from_status: "pending",
+      to_status: "rejected",
+      updated_count: 2,
+    });
   });
 });

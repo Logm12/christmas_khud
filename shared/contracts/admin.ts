@@ -57,6 +57,18 @@ export interface AdminWishModerationResponse {
   status: WishStatus;
 }
 
+export type AdminWishBulkModerationAction = "approve" | "reject";
+
+export interface AdminWishBulkModerationRequest {
+  action: AdminWishBulkModerationAction;
+}
+
+export interface AdminWishBulkModerationResponse {
+  action: AdminWishBulkModerationAction;
+  status: Extract<WishStatus, "approved" | "rejected">;
+  updated_count: number;
+}
+
 export type ReportStatus = "open" | "resolved";
 
 export interface AdminReportItem {
@@ -209,6 +221,28 @@ export function parseAdminWishModerationResponse(
   return {
     id: toWishId(raw.id),
     status: raw.status,
+  };
+}
+
+export function parseAdminWishBulkModerationResponse(
+  raw: unknown
+): AdminWishBulkModerationResponse {
+  if (
+    !isRecord(raw) ||
+    (raw.action !== "approve" && raw.action !== "reject") ||
+    (raw.status !== "approved" && raw.status !== "rejected") ||
+    typeof raw.updated_count !== "number" ||
+    !Number.isInteger(raw.updated_count) ||
+    raw.updated_count < 0
+  ) {
+    throw ApiError.fromInvalidResponse(
+      "Invalid AdminWishBulkModerationResponse shape."
+    );
+  }
+  return {
+    action: raw.action,
+    status: raw.status,
+    updated_count: raw.updated_count,
   };
 }
 

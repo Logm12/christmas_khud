@@ -5,6 +5,7 @@ import {
   type AdminReportGroup,
   type AdminReportItem,
   type AdminReportModerationAction,
+  type AdminWishBulkModerationAction,
   type AdminWishItem,
   type AdminWishModerationAction,
   type RecipientConsentLookupStatus,
@@ -22,6 +23,7 @@ import type {
   AdminAuthSignInResult,
   AdminAuthVerifyResult,
   BackendStore,
+  BulkModerateWishesResult,
   CreateReportStoreResult,
   CreateWishStoreResult,
   LikeMutationResult,
@@ -560,6 +562,44 @@ export class InMemoryBackendStore implements BackendStore {
     });
 
     return { result_code: "OK", new_status: next };
+  }
+
+  async bulkModeratePendingWishes(params: {
+    action: AdminWishBulkModerationAction;
+    actorId: string;
+  }): Promise<BulkModerateWishesResult> {
+    const nextStatus = params.action === "approve" ? "approved" : "rejected";
+    const now = this.nextIsoTimestamp();
+    const updatedIds: string[] = [];
+
+    for (const wish of this.wishes.values()) {
+      if (wish.status !== "pending") continue;
+      wish.status = nextStatus;
+      wish.updated_at = now;
+      if (nextStatus === "approved" && !wish.published_at) {
+        wish.published_at = now;
+      }
+      updatedIds.push(wish.id);
+    }
+
+    if (updatedIds.length > 0) {
+      await this.writeAuditLog({
+        actorId: params.actorId,
+        action: `wish.bulk_${params.action}`,
+        targetType: "wish",
+        targetId: null,
+        metadata: {
+          from_status: "pending",
+          to_status: nextStatus,
+          updated_count: updatedIds.length,
+        },
+      });
+    }
+
+    return {
+      updated_ids: updatedIds,
+      new_status: nextStatus,
+    };
   }
 
   async getWishConsentEmailTarget(

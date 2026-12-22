@@ -2,6 +2,7 @@ import "server-only";
 import type {
   AdminReportGroup,
   AdminReportModerationAction,
+  AdminWishBulkModerationAction,
   AdminWishItem,
   AdminWishModerationAction,
   RecipientConsentLookupStatus,
@@ -44,6 +45,11 @@ export interface LikeMutationResult {
 export interface ModerateWishResult {
   result_code: "OK" | "NOT_FOUND" | "CONFLICT";
   new_status: WishStatus | null;
+}
+
+export interface BulkModerateWishesResult {
+  updated_ids: string[];
+  new_status: Extract<WishStatus, "approved" | "rejected">;
 }
 
 export interface ResolveReportsResult {
@@ -175,6 +181,11 @@ export interface BackendStore {
     action: AdminWishModerationAction;
     actorId: string;
   }): Promise<ModerateWishResult>;
+
+  bulkModeratePendingWishes(params: {
+    action: AdminWishBulkModerationAction;
+    actorId: string;
+  }): Promise<BulkModerateWishesResult>;
 
   getWishConsentEmailTarget(
     wishId: string,

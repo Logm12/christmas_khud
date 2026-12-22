@@ -332,3 +332,48 @@ describe("reveal boundaries & recipient privacy", () => {
     ).toThrow(ApiError);
   });
 });
+
+describe("admin bulk wish moderation (mock adapter)", () => {
+  it("requires admin auth and bulk approves or rejects all pending wishes", async () => {
+    const client = createApiClient({
+      useMock: true,
+      mockOptions: { nodeEnv: "test" },
+    });
+
+    await expect(
+      client.adminBulkModerateWishes({ action: "approve" })
+    ).rejects.toMatchObject({
+      code: "UNAUTHENTICATED",
+      status: 401,
+    });
+
+    await client.adminLogin({
+      username: "admin",
+      password: "winter-lights-mock",
+    });
+
+    const approveRes = await client.adminBulkModerateWishes({
+      action: "approve",
+    });
+    expect(approveRes).toEqual({
+      action: "approve",
+      status: "approved",
+      updated_count: 1,
+    });
+
+    await client.createWish(makeWishPayload({ title: "Pending A" }));
+    await client.createWish(makeWishPayload({ title: "Pending B" }));
+
+    const rejectRes = await client.adminBulkModerateWishes({
+      action: "reject",
+    });
+    expect(rejectRes).toEqual({
+      action: "reject",
+      status: "rejected",
+      updated_count: 2,
+    });
+
+    const pendingAfter = await client.adminListWishes({ status: "pending" });
+    expect(pendingAfter.items).toHaveLength(0);
+  });
+});

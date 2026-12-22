@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CheckCheck, XCircle } from "lucide-react";
 import { Container } from "@/components/layout/Container";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { Button, Card, ErrorState, Modal, Skeleton } from "@/components/ui";
 import {
   getLocalizedApiErrorMessage,
   type AdminReportModerationAction,
+  type AdminWishBulkModerationAction,
   type AdminWishModerationAction,
   type WishId,
 } from "@/shared/contracts";
@@ -28,7 +30,7 @@ const WISH_FILTERS: readonly AdminWishFilter[] = [
   "rejected",
 ];
 
-type PendingDestructiveAction =
+type PendingConfirmAction =
   | {
       kind: "wish";
       wishId: WishId;
@@ -38,6 +40,10 @@ type PendingDestructiveAction =
       kind: "report";
       wishId: WishId;
       action: Extract<AdminReportModerationAction, "hide" | "delete">;
+    }
+  | {
+      kind: "bulk-wish";
+      action: AdminWishBulkModerationAction;
     };
 
 export function AdminDashboardView() {
@@ -51,7 +57,7 @@ export function AdminDashboardView() {
     "moderation",
   );
   const [confirmAction, setConfirmAction] =
-    useState<PendingDestructiveAction | null>(null);
+    useState<PendingConfirmAction | null>(null);
 
   useEffect(() => {
     if (!session.loading && !session.authenticated) {
@@ -151,17 +157,58 @@ export function AdminDashboardView() {
           ) : (
             <>
               {mod.tab === "wishes" ? (
-            <div className="flex flex-wrap gap-2">
-              {WISH_FILTERS.map((status) => (
-                <Button
-                  key={status}
-                  size="sm"
-                  variant={mod.statusFilter === status ? "primary" : "secondary"}
-                  onClick={() => mod.setStatusFilter(status)}
-                >
-                  {t.admin.statusLabels[status]}
-                </Button>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-2">
+                {WISH_FILTERS.map((status) => (
+                  <Button
+                    key={status}
+                    size="sm"
+                    variant={mod.statusFilter === status ? "primary" : "secondary"}
+                    disabled={mod.bulkAction !== null}
+                    onClick={() => mod.setStatusFilter(status)}
+                  >
+                    {t.admin.statusLabels[status]}
+                  </Button>
+                ))}
+              </div>
+              {mod.statusFilter === "pending" ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    loading={mod.bulkAction === "approve"}
+                    disabled={
+                      mod.loading ||
+                      mod.wishes.length === 0 ||
+                      mod.busyWishId !== null ||
+                      (mod.bulkAction !== null && mod.bulkAction !== "approve")
+                    }
+                    onClick={() =>
+                      setConfirmAction({ kind: "bulk-wish", action: "approve" })
+                    }
+                  >
+                    <CheckCheck className="size-4 shrink-0" aria-hidden="true" />
+                    <span>{t.admin.actions.approveAll}</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={mod.bulkAction === "reject"}
+                    disabled={
+                      mod.loading ||
+                      mod.wishes.length === 0 ||
+                      mod.busyWishId !== null ||
+                      (mod.bulkAction !== null && mod.bulkAction !== "reject")
+                    }
+                    onClick={() =>
+                      setConfirmAction({ kind: "bulk-wish", action: "reject" })
+                    }
+                  >
+                    <XCircle className="size-4 shrink-0" aria-hidden="true" />
+                    <span>{t.admin.actions.rejectAll}</span>
+                  </Button>
+                </div>
+              ) : null}
             </div>
           ) : null}
 
@@ -186,7 +233,7 @@ export function AdminDashboardView() {
                   <AdminWishCard
                     key={wish.id}
                     wish={wish}
-                    busy={mod.busyWishId === wish.id}
+                    busy={mod.busyWishId === wish.id || mod.bulkAction !== null}
                     onApprove={(id) => void mod.moderateWish(id, "approve")}
                     onResendConsent={(id) => void mod.resendConsent(id)}
                     onRequestDestructive={(wishId, action) =>
@@ -249,8 +296,10 @@ export function AdminDashboardView() {
                 setConfirmAction(null);
                 if (pending.kind === "wish") {
                   void mod.moderateWish(pending.wishId, pending.action);
-                } else {
+                } else if (pending.kind === "report") {
                   void mod.moderateReports(pending.wishId, pending.action);
+                } else {
+                  void mod.bulkModeratePendingWishes(pending.action);
                 }
               }}
             >
@@ -260,7 +309,15 @@ export function AdminDashboardView() {
         }
       >
         <p>
-          {confirmAction ? t.admin.confirmBody[confirmAction.action] : null}
+          {confirmAction
+            ? confirmAction.kind === "bulk-wish"
+              ? t.admin.confirmBody[
+                  confirmAction.action === "approve"
+                    ? "approveAll"
+                    : "rejectAll"
+                ]
+              : t.admin.confirmBody[confirmAction.action]
+            : null}
         </p>
       </Modal>
     </>

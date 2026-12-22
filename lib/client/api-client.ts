@@ -3,6 +3,7 @@ import {
   parseAdminReportModerationResponse,
   parseAdminResendConsentResponse,
   parseAdminSessionResponse,
+  parseAdminWishBulkModerationResponse,
   parseAdminWishListResponse,
   parseAdminWishModerationResponse,
   parseCampaignConfig,
@@ -19,6 +20,8 @@ import {
   type AdminReportModerationResponse,
   type AdminResendConsentResponse,
   type AdminSessionResponse,
+  type AdminWishBulkModerationRequest,
+  type AdminWishBulkModerationResponse,
   type AdminWishListQuery,
   type AdminWishListResponse,
   type AdminWishModerationRequest,
@@ -231,6 +234,19 @@ export function createApiClient(options: ApiClientOptions = {}) {
         reqOptions
       );
       return parseAdminWishModerationResponse(raw);
+    },
+
+    async adminBulkModerateWishes(
+      input: AdminWishBulkModerationRequest,
+      reqOptions?: RequestOptions
+    ): Promise<AdminWishBulkModerationResponse> {
+      const raw = await transport.request<unknown>(
+        "PATCH",
+        "/admin/wishes",
+        input,
+        reqOptions
+      );
+      return parseAdminWishBulkModerationResponse(raw);
     },
 
     async adminListReports(

@@ -135,6 +135,15 @@ export const adminWishModerationBodySchema = z
   })
   .strict();
 
+/** PATCH /api/admin/wishes body schema (bulk moderation of pending wishes) */
+export const adminBulkWishModerationBodySchema = z
+  .object({
+    action: z.enum(["approve", "reject"], {
+      error: "Hành động kiểm duyệt hàng loạt không hợp lệ.",
+    }),
+  })
+  .strict();
+
 /** PATCH /api/admin/reports/[wishId] body schema */
 export const adminReportModerationBodySchema = z
   .object({
