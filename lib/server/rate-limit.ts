@@ -13,6 +13,7 @@ export type RateLimitScope =
   | "admin_login_ip"
   | "admin_login_identifier"
   | "admin_resend_consent_ip"
+  | "admin_bulk_email_ip"
   | "consent_lookup_ip"
   | "consent_submit_ip";
 

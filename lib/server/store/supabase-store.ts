@@ -36,6 +36,7 @@ import type {
   RecipientConsentRespondResult,
   ResolveReportsResult,
   WishConsentEmailTarget,
+  WishRevealEmailTarget,
 } from "./types";
 
 function escapeLikeLiteral(value: string): string {
@@ -651,6 +652,71 @@ export class SupabaseBackendStore implements BackendStore {
       recipient_consent_status:
         data.recipient_consent_status as RecipientConsentStatus,
     };
+  }
+
+  async listPendingConsentEmailTargets(): Promise<WishConsentEmailTarget[]> {
+    const db = this.getServiceClient();
+    const { data, error } = await db
+      .from("wishes")
+      .select(
+        "id, title, sender_nickname, recipient_nickname, recipient_email, status, recipient_consent_status",
+      )
+      .eq("status", "approved")
+      .eq("recipient_consent_status", "pending")
+      .not("recipient_email", "is", null)
+      .order("published_at", { ascending: false });
+
+    if (error) throw error;
+
+    const results: WishConsentEmailTarget[] = [];
+    for (const row of data ?? []) {
+      const email = ((row.recipient_email as string | null) ?? "").trim();
+      if (!email) continue;
+      results.push({
+        id: row.id as string,
+        title: row.title as string,
+        sender_nickname: row.sender_nickname as string,
+        recipient_nickname: row.recipient_nickname as string,
+        recipient_email: email,
+        status: row.status as WishStatus,
+        recipient_consent_status:
+          row.recipient_consent_status as RecipientConsentStatus,
+      });
+    }
+    return results;
+  }
+
+  async listRevealEmailTargets(): Promise<WishRevealEmailTarget[]> {
+    const db = this.getServiceClient();
+    const { data, error } = await db
+      .from("wishes")
+      .select(
+        "id, title, message, sender_nickname, sender_real_name, sender_consent_reveal, recipient_nickname, recipient_email, recipient_consent_status",
+      )
+      .eq("status", "approved")
+      .not("recipient_email", "is", null)
+      .order("published_at", { ascending: false });
+
+    if (error) throw error;
+
+    const results: WishRevealEmailTarget[] = [];
+    for (const row of data ?? []) {
+      const email = ((row.recipient_email as string | null) ?? "").trim();
+      if (!email) continue;
+      results.push({
+        id: row.id as string,
+        title: row.title as string,
+        message: row.message as string,
+        sender_nickname: row.sender_nickname as string,
+        sender_real_name: (row.sender_real_name as string | null) ?? null,
+        sender_consent_reveal: Boolean(row.sender_consent_reveal),
+        recipient_nickname: row.recipient_nickname as string,
+        recipient_email: email,
+        recipient_consent_status:
+          row.recipient_consent_status as RecipientConsentStatus,
+      });
+    }
+    return results;
   }
 
   async createRecipientConsentToken(params: {

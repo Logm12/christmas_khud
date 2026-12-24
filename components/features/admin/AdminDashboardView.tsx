@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCheck, XCircle } from "lucide-react";
+import { CheckCheck, Mail, Send, XCircle } from "lucide-react";
 import { Container } from "@/components/layout/Container";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { Button, Card, ErrorState, Modal, Skeleton } from "@/components/ui";
 import {
   getLocalizedApiErrorMessage,
+  type AdminBulkEmailKind,
   type AdminReportModerationAction,
   type AdminWishBulkModerationAction,
   type AdminWishModerationAction,
@@ -44,6 +45,10 @@ type PendingConfirmAction =
   | {
       kind: "bulk-wish";
       action: AdminWishBulkModerationAction;
+    }
+  | {
+      kind: "bulk-email";
+      emailKind: AdminBulkEmailKind;
     };
 
 export function AdminDashboardView() {
@@ -164,7 +169,7 @@ export function AdminDashboardView() {
                     key={status}
                     size="sm"
                     variant={mod.statusFilter === status ? "primary" : "secondary"}
-                    disabled={mod.bulkAction !== null}
+                    disabled={mod.bulkAction !== null || mod.bulkEmailKind !== null}
                     onClick={() => mod.setStatusFilter(status)}
                   >
                     {t.admin.statusLabels[status]}
@@ -181,6 +186,7 @@ export function AdminDashboardView() {
                       mod.loading ||
                       mod.wishes.length === 0 ||
                       mod.busyWishId !== null ||
+                      mod.bulkEmailKind !== null ||
                       (mod.bulkAction !== null && mod.bulkAction !== "approve")
                     }
                     onClick={() =>
@@ -198,6 +204,7 @@ export function AdminDashboardView() {
                       mod.loading ||
                       mod.wishes.length === 0 ||
                       mod.busyWishId !== null ||
+                      mod.bulkEmailKind !== null ||
                       (mod.bulkAction !== null && mod.bulkAction !== "reject")
                     }
                     onClick={() =>
@@ -206,6 +213,53 @@ export function AdminDashboardView() {
                   >
                     <XCircle className="size-4 shrink-0" aria-hidden="true" />
                     <span>{t.admin.actions.rejectAll}</span>
+                  </Button>
+                </div>
+              ) : mod.statusFilter === "approved" ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={mod.bulkEmailKind === "resend_consent"}
+                    disabled={
+                      mod.loading ||
+                      mod.wishes.length === 0 ||
+                      mod.busyWishId !== null ||
+                      mod.bulkAction !== null ||
+                      (mod.bulkEmailKind !== null &&
+                        mod.bulkEmailKind !== "resend_consent")
+                    }
+                    onClick={() =>
+                      setConfirmAction({
+                        kind: "bulk-email",
+                        emailKind: "resend_consent",
+                      })
+                    }
+                  >
+                    <Mail className="size-4 shrink-0" aria-hidden="true" />
+                    <span>{t.admin.actions.resendConsentAll}</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    loading={mod.bulkEmailKind === "reveal_notification"}
+                    disabled={
+                      mod.loading ||
+                      mod.wishes.length === 0 ||
+                      mod.busyWishId !== null ||
+                      mod.bulkAction !== null ||
+                      (mod.bulkEmailKind !== null &&
+                        mod.bulkEmailKind !== "reveal_notification")
+                    }
+                    onClick={() =>
+                      setConfirmAction({
+                        kind: "bulk-email",
+                        emailKind: "reveal_notification",
+                      })
+                    }
+                  >
+                    <Send className="size-4 shrink-0" aria-hidden="true" />
+                    <span>{t.admin.actions.sendRevealAll}</span>
                   </Button>
                 </div>
               ) : null}
@@ -233,7 +287,11 @@ export function AdminDashboardView() {
                   <AdminWishCard
                     key={wish.id}
                     wish={wish}
-                    busy={mod.busyWishId === wish.id || mod.bulkAction !== null}
+                    busy={
+                      mod.busyWishId === wish.id ||
+                      mod.bulkAction !== null ||
+                      mod.bulkEmailKind !== null
+                    }
                     onApprove={(id) => void mod.moderateWish(id, "approve")}
                     onResendConsent={(id) => void mod.resendConsent(id)}
                     onRequestDestructive={(wishId, action) =>
@@ -298,8 +356,10 @@ export function AdminDashboardView() {
                   void mod.moderateWish(pending.wishId, pending.action);
                 } else if (pending.kind === "report") {
                   void mod.moderateReports(pending.wishId, pending.action);
-                } else {
+                } else if (pending.kind === "bulk-wish") {
                   void mod.bulkModeratePendingWishes(pending.action);
+                } else {
+                  void mod.sendBulkEmails(pending.emailKind);
                 }
               }}
             >
@@ -316,7 +376,13 @@ export function AdminDashboardView() {
                     ? "approveAll"
                     : "rejectAll"
                 ]
-              : t.admin.confirmBody[confirmAction.action]
+              : confirmAction.kind === "bulk-email"
+                ? t.admin.confirmBody[
+                    confirmAction.emailKind === "resend_consent"
+                      ? "resendConsentAll"
+                      : "sendRevealAll"
+                  ]
+                : t.admin.confirmBody[confirmAction.action]
             : null}
         </p>
       </Modal>

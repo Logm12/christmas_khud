@@ -9,6 +9,7 @@ import {
   ApiError,
   WISH_LIMITS,
   getLocalizedApiErrorMessage,
+  type AdminBulkEmailKind,
   type AdminReportGroup,
   type AdminReportModerationAction,
   type AdminWishBulkModerationAction,
@@ -38,6 +39,8 @@ export function useAdminModeration(enabled: boolean) {
   const [busyWishId, setBusyWishId] = useState<WishId | null>(null);
   const [bulkAction, setBulkAction] =
     useState<AdminWishBulkModerationAction | null>(null);
+  const [bulkEmailKind, setBulkEmailKind] =
+    useState<AdminBulkEmailKind | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -146,7 +149,7 @@ export function useAdminModeration(enabled: boolean) {
 
   const moderateWish = useCallback(
     async (wishId: WishId, action: AdminWishModerationAction) => {
-      if (busyWishId || bulkAction) return;
+      if (busyWishId || bulkAction || bulkEmailKind) return;
       setBusyWishId(wishId);
       try {
         await apiClient.adminModerateWish(wishId, { action });
@@ -163,6 +166,7 @@ export function useAdminModeration(enabled: boolean) {
     },
     [
       bulkAction,
+      bulkEmailKind,
       busyWishId,
       fetchCurrent,
       handleApiError,
@@ -173,7 +177,7 @@ export function useAdminModeration(enabled: boolean) {
 
   const bulkModeratePendingWishes = useCallback(
     async (action: AdminWishBulkModerationAction) => {
-      if (busyWishId || bulkAction) return;
+      if (busyWishId || bulkAction || bulkEmailKind) return;
       setBulkAction(action);
       try {
         const res = await apiClient.adminBulkModerateWishes({ action });
@@ -205,6 +209,7 @@ export function useAdminModeration(enabled: boolean) {
     },
     [
       bulkAction,
+      bulkEmailKind,
       busyWishId,
       fetchCurrent,
       handleApiError,
@@ -217,7 +222,7 @@ export function useAdminModeration(enabled: boolean) {
 
   const moderateReports = useCallback(
     async (wishId: WishId, action: AdminReportModerationAction) => {
-      if (busyWishId || bulkAction) return;
+      if (busyWishId || bulkAction || bulkEmailKind) return;
       setBusyWishId(wishId);
       try {
         await apiClient.adminModerateReports(wishId, { action });
@@ -234,6 +239,7 @@ export function useAdminModeration(enabled: boolean) {
     },
     [
       bulkAction,
+      bulkEmailKind,
       busyWishId,
       fetchCurrent,
       handleApiError,
@@ -244,7 +250,7 @@ export function useAdminModeration(enabled: boolean) {
 
   const resendConsent = useCallback(
     async (wishId: WishId) => {
-      if (busyWishId || bulkAction) return;
+      if (busyWishId || bulkAction || bulkEmailKind) return;
       setBusyWishId(wishId);
       try {
         const res = await apiClient.adminResendConsent(wishId);
@@ -265,11 +271,68 @@ export function useAdminModeration(enabled: boolean) {
     },
     [
       bulkAction,
+      bulkEmailKind,
       busyWishId,
       fetchCurrent,
       handleApiError,
       t.admin.resendConsentSkipped,
       t.admin.resendConsentSuccess,
+      toast,
+    ]
+  );
+
+  const sendBulkEmails = useCallback(
+    async (kind: AdminBulkEmailKind) => {
+      if (busyWishId || bulkAction || bulkEmailKind) return;
+      setBulkEmailKind(kind);
+      try {
+        const res = await apiClient.adminSendBulkEmails({ kind });
+        if (res.eligible_count === 0) {
+          toast({ message: t.admin.bulkEmailEmpty, variant: "info" });
+        } else if (
+          res.sent_count === 0 &&
+          res.failed_count === 0 &&
+          res.skipped_count > 0
+        ) {
+          toast({
+            message: t.admin.bulkEmailSkipped.replace(
+              "{count}",
+              String(res.skipped_count)
+            ),
+            variant: "info",
+          });
+        } else if (res.failed_count === 0 && res.skipped_count === 0) {
+          toast({
+            message: t.admin.bulkEmailSuccess
+              .replace("{sent}", String(res.sent_count))
+              .replace("{total}", String(res.eligible_count)),
+            variant: "success",
+          });
+        } else {
+          toast({
+            message: t.admin.bulkEmailPartial
+              .replace("{sent}", String(res.sent_count))
+              .replace("{total}", String(res.eligible_count))
+              .replace("{failed}", String(res.failed_count))
+              .replace("{skipped}", String(res.skipped_count)),
+            variant: "info",
+          });
+        }
+      } catch (err: unknown) {
+        handleApiError(err, true);
+      } finally {
+        setBulkEmailKind(null);
+      }
+    },
+    [
+      bulkAction,
+      bulkEmailKind,
+      busyWishId,
+      handleApiError,
+      t.admin.bulkEmailEmpty,
+      t.admin.bulkEmailPartial,
+      t.admin.bulkEmailSkipped,
+      t.admin.bulkEmailSuccess,
       toast,
     ]
   );
@@ -287,11 +350,13 @@ export function useAdminModeration(enabled: boolean) {
     error,
     busyWishId,
     bulkAction,
+    bulkEmailKind,
     refresh: fetchCurrent,
     loadMore,
     moderateWish,
     bulkModeratePendingWishes,
     moderateReports,
     resendConsent,
+    sendBulkEmails,
   };
 }

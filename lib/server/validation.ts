@@ -144,6 +144,15 @@ export const adminBulkWishModerationBodySchema = z
   })
   .strict();
 
+/** POST /api/admin/wishes/emails body schema (bulk recipient email dispatch) */
+export const adminBulkEmailBodySchema = z
+  .object({
+    kind: z.enum(["resend_consent", "reveal_notification"], {
+      error: "Loại email gửi hàng loạt không hợp lệ.",
+    }),
+  })
+  .strict();
+
 /** PATCH /api/admin/reports/[wishId] body schema */
 export const adminReportModerationBodySchema = z
   .object({

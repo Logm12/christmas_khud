@@ -1,4 +1,5 @@
 import {
+  parseAdminBulkEmailResponse,
   parseAdminReportListResponse,
   parseAdminReportModerationResponse,
   parseAdminResendConsentResponse,
@@ -13,6 +14,8 @@ import {
   parseRecipientConsentLookupResponse,
   parseRecipientConsentSubmitResponse,
   parseWishListResponse,
+  type AdminBulkEmailRequest,
+  type AdminBulkEmailResponse,
   type AdminLoginRequest,
   type AdminReportListQuery,
   type AdminReportListResponse,
@@ -291,6 +294,19 @@ export function createApiClient(options: ApiClientOptions = {}) {
         reqOptions
       );
       return parseAdminResendConsentResponse(raw);
+    },
+
+    async adminSendBulkEmails(
+      input: AdminBulkEmailRequest,
+      reqOptions?: RequestOptions
+    ): Promise<AdminBulkEmailResponse> {
+      const raw = await transport.request<unknown>(
+        "POST",
+        "/admin/wishes/emails",
+        input,
+        reqOptions
+      );
+      return parseAdminBulkEmailResponse(raw);
     },
 
     async getRecipientConsent(

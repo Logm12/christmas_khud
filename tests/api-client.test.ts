@@ -7,6 +7,7 @@ import {
 import {
   ApiError,
   REVEAL_AT_ISO,
+  parseAdminBulkEmailResponse,
   parsePublicWishItem,
   toIdempotencyKey,
   toWishId,
@@ -375,5 +376,91 @@ describe("admin bulk wish moderation (mock adapter)", () => {
 
     const pendingAfter = await client.adminListWishes({ status: "pending" });
     expect(pendingAfter.items).toHaveLength(0);
+  });
+});
+
+describe("admin bulk email actions (mock adapter & contract parser)", () => {
+  it("validates AdminBulkEmailResponse shape strictly", () => {
+    expect(
+      parseAdminBulkEmailResponse({
+        kind: "resend_consent",
+        eligible_count: 3,
+        sent_count: 2,
+        skipped_count: 0,
+        failed_count: 1,
+      })
+    ).toEqual({
+      kind: "resend_consent",
+      eligible_count: 3,
+      sent_count: 2,
+      skipped_count: 0,
+      failed_count: 1,
+    });
+
+    expect(() =>
+      parseAdminBulkEmailResponse({
+        kind: "invalid",
+        eligible_count: 1,
+        sent_count: 1,
+        skipped_count: 0,
+        failed_count: 0,
+      })
+    ).toThrow(ApiError);
+
+    expect(() =>
+      parseAdminBulkEmailResponse({
+        kind: "reveal_notification",
+        eligible_count: -1,
+        sent_count: 0,
+        skipped_count: 0,
+        failed_count: 0,
+      })
+    ).toThrow(ApiError);
+  });
+
+  it("requires admin auth, blocks reveal emails before reveal_at, and sends after reveal_at", async () => {
+    let now = new Date("2026-12-23T16:59:59Z");
+    const client = createApiClient({
+      useMock: true,
+      mockOptions: {
+        nodeEnv: "test",
+        now: () => now,
+      },
+    });
+
+    await expect(
+      client.adminSendBulkEmails({ kind: "resend_consent" })
+    ).rejects.toMatchObject({
+      code: "UNAUTHENTICATED",
+      status: 401,
+    });
+
+    await client.adminLogin({
+      username: "admin",
+      password: "winter-lights-mock",
+    });
+
+    const resendRes = await client.adminSendBulkEmails({
+      kind: "resend_consent",
+    });
+    expect(resendRes.kind).toBe("resend_consent");
+    expect(resendRes.eligible_count).toBeGreaterThanOrEqual(0);
+    expect(resendRes.sent_count).toBe(resendRes.eligible_count);
+
+    await expect(
+      client.adminSendBulkEmails({ kind: "reveal_notification" })
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      status: 409,
+    });
+
+    now = new Date("2026-12-23T17:00:05Z");
+    const revealRes = await client.adminSendBulkEmails({
+      kind: "reveal_notification",
+    });
+    expect(revealRes.kind).toBe("reveal_notification");
+    expect(revealRes.eligible_count).toBeGreaterThan(0);
+    expect(revealRes.sent_count).toBe(revealRes.eligible_count);
+    expect(revealRes.failed_count).toBe(0);
   });
 });

@@ -13,13 +13,12 @@ import {
   zodToApiError,
 } from "@/lib/server/errors";
 import { decodeCursor } from "@/lib/server/projection";
+import { dispatchInBatches } from "@/lib/server/recipient-emails";
 import { getBackendStore } from "@/lib/server/store";
 import {
   adminBulkWishModerationBodySchema,
   adminWishesQuerySchema,
 } from "@/lib/server/validation";
-
-const CONSENT_EMAIL_BATCH_SIZE = 5;
 
 export async function GET(request: NextRequest) {
   try {
@@ -77,16 +76,13 @@ export async function PATCH(request: NextRequest) {
     });
 
     if (parsedBody.data.action === "approve" && result.updated_ids.length > 0) {
-      for (
-        let i = 0;
-        i < result.updated_ids.length;
-        i += CONSENT_EMAIL_BATCH_SIZE
-      ) {
-        const chunk = result.updated_ids.slice(i, i + CONSENT_EMAIL_BATCH_SIZE);
-        await Promise.allSettled(
-          chunk.map((wishId) => issueAndSendRecipientConsent(wishId)),
-        );
-      }
+      await dispatchInBatches(result.updated_ids, async (wishId) => {
+        try {
+          return await issueAndSendRecipientConsent(wishId);
+        } catch {
+          return { sent: false };
+        }
+      });
     }
 
     const payload: AdminWishBulkModerationResponse = {

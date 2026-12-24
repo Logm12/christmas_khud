@@ -844,6 +844,45 @@ export function createMockApiTransport(
         return res as T;
       }
 
+      // Admin bulk email actions
+      if (method === "POST" && pathname === "/admin/wishes/emails") {
+        requireAdmin();
+        const reqBody = body as { kind?: unknown } | undefined;
+        const kind = reqBody?.kind;
+        if (kind !== "resend_consent" && kind !== "reveal_notification") {
+          throw new ApiError({
+            code: "VALIDATION_ERROR",
+            status: 422,
+            field: "kind",
+            message: "Invalid bulk email kind.",
+          });
+        }
+
+        if (kind === "reveal_notification" && !isRevealed()) {
+          throw new ApiError({
+            code: "CONFLICT",
+            status: 409,
+            message: "Cannot send reveal notification emails before reveal time.",
+          });
+        }
+
+        const eligibleCount = wishes.filter((w) => {
+          if (w.status !== "approved" || !w.recipient_email) return false;
+          if (kind === "resend_consent") {
+            return w.recipient_consent_status === "pending";
+          }
+          return true;
+        }).length;
+
+        return {
+          kind,
+          eligible_count: eligibleCount,
+          sent_count: eligibleCount,
+          skipped_count: 0,
+          failed_count: 0,
+        } as T;
+      }
+
       // Admin resend consent email
       const resendMatch = pathname.match(
         /^\/admin\/wishes\/([^/]+)\/resend-consent$/

@@ -275,9 +275,20 @@ export interface Dictionary {
       delete: string;
       retain: string;
       resendConsent: string;
+      resendConsentAll: string;
+      sendRevealAll: string;
     };
     confirmTitle: string;
-    confirmBody: Record<"reject" | "hide" | "delete" | "approveAll" | "rejectAll", string>;
+    confirmBody: Record<
+      | "reject"
+      | "hide"
+      | "delete"
+      | "approveAll"
+      | "rejectAll"
+      | "resendConsentAll"
+      | "sendRevealAll",
+      string
+    >;
     confirmSubmit: string;
     confirmCancel: string;
     emptyWishes: string;
@@ -288,6 +299,10 @@ export interface Dictionary {
     bulkEmptyToast: string;
     resendConsentSuccess: string;
     resendConsentSkipped: string;
+    bulkEmailEmpty: string;
+    bulkEmailSkipped: string;
+    bulkEmailSuccess: string;
+    bulkEmailPartial: string;
     sessionExpired: string;
     loadMore: string;
     tabSubmissions: string;

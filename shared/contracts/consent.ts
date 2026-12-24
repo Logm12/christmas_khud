@@ -33,6 +33,20 @@ export interface AdminResendConsentResponse {
   skipped?: boolean;
 }
 
+export type AdminBulkEmailKind = "resend_consent" | "reveal_notification";
+
+export interface AdminBulkEmailRequest {
+  kind: AdminBulkEmailKind;
+}
+
+export interface AdminBulkEmailResponse {
+  kind: AdminBulkEmailKind;
+  eligible_count: number;
+  sent_count: number;
+  skipped_count: number;
+  failed_count: number;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -132,5 +146,32 @@ export function parseAdminResendConsentResponse(
   return {
     sent: raw.sent,
     ...(raw.skipped !== undefined ? { skipped: raw.skipped } : {}),
+  };
+}
+
+function isNonNegativeInt(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+export function parseAdminBulkEmailResponse(
+  raw: unknown,
+): AdminBulkEmailResponse {
+  if (
+    !isRecord(raw) ||
+    (raw.kind !== "resend_consent" && raw.kind !== "reveal_notification") ||
+    !isNonNegativeInt(raw.eligible_count) ||
+    !isNonNegativeInt(raw.sent_count) ||
+    !isNonNegativeInt(raw.skipped_count) ||
+    !isNonNegativeInt(raw.failed_count)
+  ) {
+    throw ApiError.fromInvalidResponse("Invalid AdminBulkEmailResponse shape.");
+  }
+
+  return {
+    kind: raw.kind,
+    eligible_count: raw.eligible_count,
+    sent_count: raw.sent_count,
+    skipped_count: raw.skipped_count,
+    failed_count: raw.failed_count,
   };
 }

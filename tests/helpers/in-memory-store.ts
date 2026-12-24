@@ -33,6 +33,7 @@ import type {
   RecipientConsentRespondResult,
   ResolveReportsResult,
   WishConsentEmailTarget,
+  WishRevealEmailTarget,
 } from "@/lib/server/store/types";
 
 export interface WishRow {
@@ -616,6 +617,49 @@ export class InMemoryBackendStore implements BackendStore {
       status: w.status,
       recipient_consent_status: w.recipient_consent_status,
     };
+  }
+
+  async listPendingConsentEmailTargets(): Promise<WishConsentEmailTarget[]> {
+    return Array.from(this.wishes.values())
+      .filter(
+        (w) =>
+          w.status === "approved" &&
+          w.recipient_consent_status === "pending" &&
+          Boolean(w.recipient_email?.trim()),
+      )
+      .sort((a, b) =>
+        (b.published_at ?? "").localeCompare(a.published_at ?? ""),
+      )
+      .map((w) => ({
+        id: w.id,
+        title: w.title,
+        sender_nickname: w.sender_nickname,
+        recipient_nickname: w.recipient_nickname,
+        recipient_email: w.recipient_email!.trim(),
+        status: w.status,
+        recipient_consent_status: w.recipient_consent_status,
+      }));
+  }
+
+  async listRevealEmailTargets(): Promise<WishRevealEmailTarget[]> {
+    return Array.from(this.wishes.values())
+      .filter(
+        (w) => w.status === "approved" && Boolean(w.recipient_email?.trim()),
+      )
+      .sort((a, b) =>
+        (b.published_at ?? "").localeCompare(a.published_at ?? ""),
+      )
+      .map((w) => ({
+        id: w.id,
+        title: w.title,
+        message: w.message,
+        sender_nickname: w.sender_nickname,
+        sender_real_name: w.sender_real_name,
+        sender_consent_reveal: w.sender_consent_reveal,
+        recipient_nickname: w.recipient_nickname,
+        recipient_email: w.recipient_email!.trim(),
+        recipient_consent_status: w.recipient_consent_status,
+      }));
   }
 
   async createRecipientConsentToken(params: {

@@ -4,6 +4,7 @@ import { POST as adminLoginPOST } from "@/app/api/admin/login/route";
 import { GET as adminSessionGET } from "@/app/api/admin/session/route";
 import { PATCH as adminWishModeratePATCH } from "@/app/api/admin/wishes/[id]/route";
 import { POST as adminResendConsentPOST } from "@/app/api/admin/wishes/[id]/resend-consent/route";
+import { POST as adminBulkEmailsPOST } from "@/app/api/admin/wishes/emails/route";
 import { GET as adminWishesGET, PATCH as adminWishesBulkPATCH } from "@/app/api/admin/wishes/route";
 import { GET as consentGET, POST as consentPOST } from "@/app/api/consent/route";
 import { GET as wishesGET, POST as wishesPOST } from "@/app/api/wishes/route";
@@ -14,12 +15,15 @@ import {
 import { setClockForTesting } from "@/lib/server/clock";
 import {
   buildRecipientConsentEmailContent,
+  buildRecipientRevealEmailContent,
   setEmailSenderForTesting,
   type RecipientConsentEmailPayload,
+  type RecipientRevealEmailPayload,
 } from "@/lib/server/email";
 import { setBackendStoreForTesting } from "@/lib/server/store";
 import { VISITOR_COOKIE_NAME } from "@/lib/server/visitor";
 import {
+  parseAdminBulkEmailResponse,
   parseAdminResendConsentResponse,
   parseCreateWishResponse,
   parseRecipientConsentLookupResponse,
@@ -81,15 +85,21 @@ describe("P0 Recipient Email Consent & P1 Security Hardening", () => {
   let store: InMemoryBackendStore;
   let adminCookie: string;
   let sentEmails: RecipientConsentEmailPayload[];
+  let sentRevealEmails: RecipientRevealEmailPayload[];
 
   beforeEach(() => {
     store = new InMemoryBackendStore();
     setBackendStoreForTesting(store);
     setClockForTesting(() => new Date("2026-12-06T12:00:00.000Z"));
     sentEmails = [];
+    sentRevealEmails = [];
     setEmailSenderForTesting({
       async sendRecipientConsentEmail(payload) {
         sentEmails.push(payload);
+        return { sent: true };
+      },
+      async sendRecipientRevealEmail(payload) {
+        sentRevealEmails.push(payload);
         return { sent: true };
       },
     });
@@ -499,5 +509,296 @@ describe("P0 Recipient Email Consent & P1 Security Hardening", () => {
       updated_count: 1,
     });
     expect(sentEmails).toHaveLength(0);
+  });
+
+  it("supports bulk resend consent and skips cleanly without minting tokens when unconfigured", async () => {
+    const createWish = async (key: string, email: string | null, ip: string) => {
+      const res = await wishesPOST(
+        makeRequest("/api/wishes", {
+          method: "POST",
+          headers: { "idempotency-key": key },
+          ip,
+          body: {
+            title: `Wish ${key}`,
+            message: "Chúc cậu Giáng sinh an lành.",
+            sender_nickname: "Nắng",
+            sender_real_name: "Nguyễn An",
+            recipient_nickname: "Mây",
+            recipient_real_name: "Trần Bình",
+            recipient_email: email,
+            sender_consent_reveal: true,
+          },
+        }),
+      );
+      return parseCreateWishResponse(await res.json()).id;
+    };
+
+    const approvedPendingId = await createWish(
+      "bulk-resend-0001",
+      "pending1@example.test",
+      "10.24.0.1",
+    );
+    const approvedVerifiedId = await createWish(
+      "bulk-resend-0002",
+      "verified@example.test",
+      "10.24.0.2",
+    );
+    const approvedNoEmailId = await createWish(
+      "bulk-resend-0003",
+      null,
+      "10.24.0.3",
+    );
+    await createWish("bulk-resend-0004", "stillpending@example.test", "10.24.0.4");
+
+    for (const id of [approvedPendingId, approvedVerifiedId, approvedNoEmailId]) {
+      await adminWishModeratePATCH(
+        makeRequest(`/api/admin/wishes/${id}`, {
+          method: "PATCH",
+          cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+          body: { action: "approve" },
+        }),
+        { params: Promise.resolve({ id }) },
+      );
+    }
+
+    // Mark second approved wish as already verified
+    store.wishes.get(approvedVerifiedId)!.recipient_consent_status = "verified";
+
+    // Unconfigured email sender -> skips cleanly without creating extra consent tokens
+    sentEmails = [];
+    const tokensBefore = store.consentTokens.size;
+    setEmailSenderForTesting({
+      isConfigured: () => false,
+      async sendRecipientConsentEmail() {
+        throw new Error("Should not be called when unconfigured");
+      },
+    });
+
+    const skippedRes = await adminBulkEmailsPOST(
+      makeRequest("/api/admin/wishes/emails", {
+        method: "POST",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        ip: "10.24.0.10",
+        body: { kind: "resend_consent" },
+      }),
+    );
+    expect(skippedRes.status).toBe(200);
+    expect(parseAdminBulkEmailResponse(await skippedRes.json())).toEqual({
+      kind: "resend_consent",
+      eligible_count: 1,
+      sent_count: 0,
+      skipped_count: 1,
+      failed_count: 0,
+    });
+    expect(store.consentTokens.size).toBe(tokensBefore);
+
+    // Configured email sender -> sends ONLY to approved + email + pending
+    setEmailSenderForTesting({
+      isConfigured: () => true,
+      async sendRecipientConsentEmail(payload) {
+        sentEmails.push(payload);
+        return { sent: true };
+      },
+    });
+
+    const resendRes = await adminBulkEmailsPOST(
+      makeRequest("/api/admin/wishes/emails", {
+        method: "POST",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        ip: "10.24.0.11",
+        body: { kind: "resend_consent" },
+      }),
+    );
+    expect(resendRes.status).toBe(200);
+    expect(parseAdminBulkEmailResponse(await resendRes.json())).toEqual({
+      kind: "resend_consent",
+      eligible_count: 1,
+      sent_count: 1,
+      skipped_count: 0,
+      failed_count: 0,
+    });
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.to).toBe("pending1@example.test");
+    expect(
+      store.auditLogs.some((log) => log.action === "wish.bulk_resend_consent"),
+    ).toBe(true);
+  });
+
+  it("guards reveal emails before Christmas, sends post-reveal notifications with pending consent links, and handles partial failures", async () => {
+    // Rejects unauthenticated (401) and invalid kind (422)
+    const unauthRes = await adminBulkEmailsPOST(
+      makeRequest("/api/admin/wishes/emails", {
+        method: "POST",
+        ip: "10.25.0.1",
+        body: { kind: "reveal_notification" },
+      }),
+    );
+    expect(unauthRes.status).toBe(401);
+
+    const invalidKindRes = await adminBulkEmailsPOST(
+      makeRequest("/api/admin/wishes/emails", {
+        method: "POST",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        ip: "10.25.0.2",
+        body: { kind: "unknown" },
+      }),
+    );
+    expect(invalidKindRes.status).toBe(422);
+
+    const pendingConsentWishRes = await wishesPOST(
+      makeRequest("/api/wishes", {
+        method: "POST",
+        headers: { "idempotency-key": "reveal-email-0001" },
+        ip: "10.25.0.3",
+        body: {
+          title: "Điều ước Giáng sinh",
+          message: "Chúc cậu thi tốt nhé.\nLuôn vui vẻ!",
+          sender_nickname: "Đom Đóm",
+          sender_real_name: "Nguyễn Minh Khôi",
+          recipient_nickname: "Cỏ Ba Lá",
+          recipient_real_name: "Trần Thảo Vy",
+          recipient_email: "pending.reveal@example.test",
+          sender_consent_reveal: true,
+        },
+      }),
+    );
+    const pendingWishId = parseCreateWishResponse(
+      await pendingConsentWishRes.json(),
+    ).id;
+
+    const declinedWishRes = await wishesPOST(
+      makeRequest("/api/wishes", {
+        method: "POST",
+        headers: { "idempotency-key": "reveal-email-0002" },
+        ip: "10.25.0.4",
+        body: {
+          title: "Lời chúc thứ hai",
+          message: "Bình an nha.",
+          sender_nickname: "Ánh Đèn",
+          sender_real_name: "Phạm Gia Huy",
+          recipient_nickname: "Tuyết",
+          recipient_real_name: "Lê Bảo Ngọc",
+          recipient_email: "declined.reveal@example.test",
+          sender_consent_reveal: true,
+        },
+      }),
+    );
+    const declinedWishId = parseCreateWishResponse(
+      await declinedWishRes.json(),
+    ).id;
+
+    for (const id of [pendingWishId, declinedWishId]) {
+      await adminWishModeratePATCH(
+        makeRequest(`/api/admin/wishes/${id}`, {
+          method: "PATCH",
+          cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+          body: { action: "approve" },
+        }),
+        { params: Promise.resolve({ id }) },
+      );
+    }
+    store.wishes.get(declinedWishId)!.recipient_consent_status = "declined";
+
+    // Before reveal -> 409 CONFLICT, 0 reveal emails
+    setClockForTesting(() => new Date("2026-12-23T16:59:59.000Z"));
+    const beforeRevealRes = await adminBulkEmailsPOST(
+      makeRequest("/api/admin/wishes/emails", {
+        method: "POST",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        ip: "10.25.0.5",
+        body: { kind: "reveal_notification" },
+      }),
+    );
+    expect(beforeRevealRes.status).toBe(409);
+    expect(sentRevealEmails).toHaveLength(0);
+
+    // After reveal -> sends to both, consentUrl ONLY for pending, never leaks recipient_real_name
+    setClockForTesting(() => new Date("2026-12-23T17:00:05.000Z"));
+    const afterRevealRes = await adminBulkEmailsPOST(
+      makeRequest("/api/admin/wishes/emails", {
+        method: "POST",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        ip: "10.25.0.6",
+        body: { kind: "reveal_notification" },
+      }),
+    );
+    expect(afterRevealRes.status).toBe(200);
+    expect(parseAdminBulkEmailResponse(await afterRevealRes.json())).toEqual({
+      kind: "reveal_notification",
+      eligible_count: 2,
+      sent_count: 2,
+      skipped_count: 0,
+      failed_count: 0,
+    });
+    expect(sentRevealEmails).toHaveLength(2);
+
+    const pendingMail = sentRevealEmails.find(
+      (m) => m.to === "pending.reveal@example.test",
+    )!;
+    const declinedMail = sentRevealEmails.find(
+      (m) => m.to === "declined.reveal@example.test",
+    )!;
+
+    expect(pendingMail.wallUrl).toBe(`${BASE_URL}/wall`);
+    expect(pendingMail.senderRealName).toBe("Nguyễn Minh Khôi");
+    expect(pendingMail.consentUrl).toMatch(/\/consent\?token=[a-f0-9]{64}$/);
+    expect(declinedMail.consentUrl).toBeNull();
+
+    const renderedPending = buildRecipientRevealEmailContent(pendingMail);
+    expect(renderedPending.text).toContain("Nguyễn Minh Khôi");
+    expect(renderedPending.text).not.toContain("Trần Thảo Vy");
+    expect(renderedPending.html).not.toContain("Trần Thảo Vy");
+    expect(renderedPending.html).toContain("<br />");
+
+    // Recipient confirms using the link inside the reveal email -> real name appears on /api/wishes
+    const revealToken = extractTokenFromUrl(pendingMail.consentUrl!);
+    const confirmRes = await consentPOST(
+      makeRequest("/api/consent", {
+        method: "POST",
+        ip: "10.25.0.7",
+        body: { token: revealToken, decision: "verify" },
+      }),
+    );
+    expect(confirmRes.status).toBe(200);
+    const wall = parseWishListResponse(
+      await (await wishesGET(makeRequest("/api/wishes"))).json(),
+    );
+    const updatedWish = wall.items.find((item) => item.id === pendingWishId)!;
+    expect(updatedWish.recipient_real_name).toBe("Trần Thảo Vy");
+
+    // Partial failure reporting
+    setEmailSenderForTesting({
+      isConfigured: () => true,
+      async sendRecipientConsentEmail() {
+        return { sent: true };
+      },
+      async sendRecipientRevealEmail(payload) {
+        if (payload.to === "declined.reveal@example.test") {
+          return { sent: false };
+        }
+        return { sent: true };
+      },
+    });
+    const partialRes = await adminBulkEmailsPOST(
+      makeRequest("/api/admin/wishes/emails", {
+        method: "POST",
+        cookies: { [ADMIN_COOKIE_NAME]: adminCookie },
+        ip: "10.25.0.8",
+        body: { kind: "reveal_notification" },
+      }),
+    );
+    expect(partialRes.status).toBe(200);
+    expect(parseAdminBulkEmailResponse(await partialRes.json())).toEqual({
+      kind: "reveal_notification",
+      eligible_count: 2,
+      sent_count: 1,
+      skipped_count: 0,
+      failed_count: 1,
+    });
+    expect(
+      store.auditLogs.some(
+        (log) => log.action === "wish.bulk_reveal_notification",
+      ),
+    ).toBe(true);
   });
 });

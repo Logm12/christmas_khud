@@ -88,6 +88,18 @@ export interface WishConsentEmailTarget {
   recipient_consent_status: RecipientConsentStatus;
 }
 
+export interface WishRevealEmailTarget {
+  id: string;
+  title: string;
+  message: string;
+  sender_nickname: string;
+  sender_real_name: string | null;
+  sender_consent_reveal: boolean;
+  recipient_nickname: string;
+  recipient_email: string;
+  recipient_consent_status: RecipientConsentStatus;
+}
+
 export interface RecipientConsentLookupResult {
   found: boolean;
   status?: RecipientConsentLookupStatus;
@@ -190,6 +202,8 @@ export interface BackendStore {
   getWishConsentEmailTarget(
     wishId: string,
   ): Promise<WishConsentEmailTarget | null>;
+  listPendingConsentEmailTargets(): Promise<WishConsentEmailTarget[]>;
+  listRevealEmailTargets(): Promise<WishRevealEmailTarget[]>;
   createRecipientConsentToken(params: {
     wishId: string;
     tokenHash: string;

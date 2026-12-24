@@ -10,15 +10,44 @@ export interface RecipientConsentEmailPayload {
   revealAtIso: string;
 }
 
+export interface RecipientRevealEmailPayload {
+  to: string;
+  wallUrl: string;
+  wishTitle: string;
+  wishMessage: string;
+  senderNickname: string;
+  senderRealName: string | null;
+  recipientNickname: string;
+  consentUrl: string | null;
+}
+
 export interface EmailSendResult {
   sent: boolean;
   skipped?: boolean;
 }
 
+export interface EmailContent {
+  subject: string;
+  text: string;
+  html: string;
+}
+
 export interface EmailSender {
+  isConfigured?(): boolean;
   sendRecipientConsentEmail(
     payload: RecipientConsentEmailPayload,
   ): Promise<EmailSendResult>;
+  sendRecipientRevealEmail?(
+    payload: RecipientRevealEmailPayload,
+  ): Promise<EmailSendResult>;
+}
+
+/**
+ * Treats test doubles without `isConfigured` as configured so existing tests keep working,
+ * while production senders explicitly report whether API credentials are present.
+ */
+export function isEmailSenderConfigured(sender: EmailSender): boolean {
+  return sender.isConfigured ? sender.isConfigured() : true;
 }
 
 function escapeHtml(raw: string): string {
@@ -51,9 +80,29 @@ function formatVietnamRevealLabel(revealAtIso: string): string {
   }
 }
 
+function formatSenderDisplay(
+  senderNickname: string,
+  senderRealName: string | null,
+): string {
+  const real = senderRealName?.trim();
+  return real ? `${senderNickname} (${real})` : senderNickname;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parseRetryAfterMs(headerValue: string | null): number {
+  if (process.env.NODE_ENV === "test") return 0;
+  if (!headerValue) return 1000;
+  const seconds = Number.parseFloat(headerValue);
+  if (!Number.isFinite(seconds) || seconds <= 0) return 1000;
+  return Math.min(Math.round(seconds * 1000), 1500);
+}
+
 export function buildRecipientConsentEmailContent(
   payload: Omit<RecipientConsentEmailPayload, "to">,
-): { subject: string; text: string; html: string } {
+): EmailContent {
   const revealLabel = formatVietnamRevealLabel(payload.revealAtIso);
   const subject =
     "[VNU-IS Winter Lights 2026] Xác nhận hiển thị tên vào đêm Giáng sinh / Confirm Name Reveal for Christmas";
@@ -122,38 +171,188 @@ export function buildRecipientConsentEmailContent(
   return { subject, text, html };
 }
 
+/**
+ * Builds bilingual post-reveal notification email sent strictly after REVEAL_AT_ISO.
+ * Never includes `recipient_real_name` (only nickname + optional consent link if still pending).
+ */
+export function buildRecipientRevealEmailContent(
+  payload: Omit<RecipientRevealEmailPayload, "to">,
+): EmailContent {
+  const senderDisplay = formatSenderDisplay(
+    payload.senderNickname,
+    payload.senderRealName,
+  );
+  const subject =
+    "[VNU-IS Winter Lights 2026] Đã đến giờ hé lộ lời chúc Giáng sinh / Your Christmas Wish Has Been Revealed";
+
+  const textParts = [
+    `Xin chào ${payload.recipientNickname},`,
+    "",
+    `Đã đến thời điểm công bố của VNU-IS Winter Lights 2026. Bạn có một lời chúc Giáng sinh từ ${senderDisplay}:`,
+    "",
+    `Tiêu đề: "${payload.wishTitle}"`,
+    payload.wishMessage,
+    "",
+    `Xem trên Bức tường điều ước: ${payload.wallUrl}`,
+  ];
+
+  if (payload.consentUrl) {
+    textParts.push(
+      "",
+      "Nếu bạn muốn hiển thị tên thật của mình bên cạnh biệt danh trên Bức tường điều ước, vui lòng xác nhận hoặc từ chối tại liên kết sau:",
+      payload.consentUrl,
+    );
+  }
+
+  textParts.push(
+    "",
+    "---",
+    "",
+    `Hello ${payload.recipientNickname},`,
+    "",
+    `The VNU-IS Winter Lights 2026 reveal is now live. You received a Christmas wish from ${senderDisplay}:`,
+    "",
+    `Title: "${payload.wishTitle}"`,
+    payload.wishMessage,
+    "",
+    `View on the Wish Wall: ${payload.wallUrl}`,
+  );
+
+  if (payload.consentUrl) {
+    textParts.push(
+      "",
+      "If you would like your real name to be displayed alongside your nickname on the Wish Wall, please confirm or decline here:",
+      payload.consentUrl,
+    );
+  }
+
+  const safeRecipient = escapeHtml(payload.recipientNickname);
+  const safeSenderDisplay = escapeHtml(senderDisplay);
+  const safeTitle = escapeHtml(payload.wishTitle);
+  const safeMessageHtml = escapeHtml(payload.wishMessage).replace(
+    /\r?\n/g,
+    "<br />",
+  );
+  const safeWallUrl = escapeHtml(payload.wallUrl);
+  const safeConsentUrl = payload.consentUrl
+    ? escapeHtml(payload.consentUrl)
+    : null;
+
+  const consentSectionHtml = safeConsentUrl
+    ? `<div style="margin:20px 0 0;padding:14px 16px;background:#FFF4EE;border-radius:12px;border:1px solid #F0CBD8;">
+        <p style="margin:0 0 10px;font-size:14px;">
+          Bạn có muốn công khai tên thật của mình bên cạnh biệt danh trên Bức tường điều ước không?
+        </p>
+        <p style="margin:0 0 8px;">
+          <a href="${safeConsentUrl}" style="display:inline-block;padding:10px 18px;background:#FFFFFF;color:#942347;border:1px solid #942347;text-decoration:none;border-radius:999px;font-weight:700;font-size:14px;">
+            Xác nhận hiển thị tên / Confirm Name Reveal
+          </a>
+        </p>
+        <p style="margin:8px 0 0;font-size:12px;color:#6E516A;word-break:break-all;">
+          ${safeConsentUrl}
+        </p>
+      </div>`
+    : "";
+
+  const html = `<!doctype html>
+<html lang="vi">
+  <body style="margin:0;padding:24px;background:#FFFAF8;color:#392437;font-family:Arial,Helvetica,sans-serif;line-height:1.6;">
+    <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #F0CBD8;border-radius:16px;padding:28px;">
+      <p style="margin:0 0 8px;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#942347;font-weight:700;">
+        VNU-IS Winter Lights 2026
+      </p>
+      <h1 style="margin:0 0 16px;font-size:20px;color:#392437;">
+        Đã đến giờ hé lộ lời chúc Giáng sinh
+      </h1>
+      <p style="margin:0 0 12px;">Xin chào <strong>${safeRecipient}</strong>,</p>
+      <p style="margin:0 0 12px;">
+        Bạn có một lời chúc Giáng sinh từ <strong>${safeSenderDisplay}</strong> trên Bức tường điều ước:
+      </p>
+      <div style="margin:0 0 18px;padding:16px;background:#FFFAF8;border-radius:12px;border:1px solid #F0CBD8;">
+        <p style="margin:0 0 8px;font-size:16px;font-weight:700;color:#392437;">${safeTitle}</p>
+        <p style="margin:0;font-size:14px;color:#392437;">${safeMessageHtml}</p>
+      </div>
+      <p style="margin:20px 0;">
+        <a href="${safeWallUrl}" style="display:inline-block;padding:12px 22px;background:#942347;color:#FFFFFF;text-decoration:none;border-radius:999px;font-weight:700;">
+          Xem Bức tường điều ước / View Wish Wall
+        </a>
+      </p>
+      ${consentSectionHtml}
+      <hr style="border:none;border-top:1px solid #F0CBD8;margin:20px 0;" />
+      <p style="margin:0;font-size:13px;color:#6E516A;">
+        <strong>English:</strong> Your Christmas wish "${safeTitle}" from <strong>${safeSenderDisplay}</strong> is now live on the Wish Wall.${safeConsentUrl ? " Use the verification button above if you want your real name shown alongside your nickname." : ""}
+      </p>
+    </div>
+  </body>
+</html>`;
+
+  return { subject, text: textParts.join("\n"), html };
+}
+
 class ResendEmailSender implements EmailSender {
-  async sendRecipientConsentEmail(
-    payload: RecipientConsentEmailPayload,
+  isConfigured(): boolean {
+    const env = getServerEnv();
+    return Boolean(env.resendApiKey && env.emailFrom);
+  }
+
+  private async postEmail(
+    to: string,
+    content: EmailContent,
   ): Promise<EmailSendResult> {
     const env = getServerEnv();
     if (!env.resendApiKey || !env.emailFrom) {
       return { sent: false, skipped: true };
     }
 
-    const { subject, text, html } = buildRecipientConsentEmailContent(payload);
-
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.resendApiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: env.emailFrom,
-        to: [payload.to],
-        subject,
-        text,
-        html,
-      }),
+    const requestBody = JSON.stringify({
+      from: env.emailFrom,
+      to: [to],
+      subject: content.subject,
+      text: content.text,
+      html: content.html,
     });
 
-    if (!response.ok) {
+    const headers = {
+      Authorization: `Bearer ${env.resendApiKey}`,
+      "Content-Type": "application/json",
+    };
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers,
+        body: requestBody,
+      });
+
+      if (response.ok) {
+        return { sent: true };
+      }
+
+      if (response.status === 429 && attempt === 0) {
+        const waitMs = parseRetryAfterMs(response.headers.get("retry-after"));
+        if (waitMs > 0) {
+          await sleep(waitMs);
+        }
+        continue;
+      }
+
       console.error(`[EMAIL_ERROR] Resend responded with HTTP ${response.status}`);
       return { sent: false };
     }
 
-    return { sent: true };
+    return { sent: false };
+  }
+
+  async sendRecipientConsentEmail(
+    payload: RecipientConsentEmailPayload,
+  ): Promise<EmailSendResult> {
+    return this.postEmail(payload.to, buildRecipientConsentEmailContent(payload));
+  }
+
+  async sendRecipientRevealEmail(
+    payload: RecipientRevealEmailPayload,
+  ): Promise<EmailSendResult> {
+    return this.postEmail(payload.to, buildRecipientRevealEmailContent(payload));
   }
 }
 

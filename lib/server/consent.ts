@@ -1,5 +1,9 @@
 import "server-only";
-import { getEmailSender, type EmailSendResult } from "./email";
+import {
+  getEmailSender,
+  isEmailSenderConfigured,
+  type EmailSendResult,
+} from "./email";
 import { getServerEnv } from "./env";
 import { generateRandomTokenHex, hmacSha256Hex } from "./hash";
 import { getBackendStore } from "./store";
@@ -14,6 +18,23 @@ export function hashConsentToken(rawToken: string): string {
 export function buildConsentVerificationUrl(rawToken: string): string {
   const { appBaseUrl } = getServerEnv();
   return `${appBaseUrl}/consent?token=${encodeURIComponent(rawToken)}`;
+}
+
+export async function createConsentTokenForWish(
+  wishId: string,
+): Promise<string> {
+  const rawToken = generateRandomTokenHex(32);
+  const tokenHash = hashConsentToken(rawToken);
+  const expiresAt = new Date(Date.now() + CONSENT_TOKEN_TTL_MS).toISOString();
+
+  const store = getBackendStore();
+  await store.createRecipientConsentToken({
+    wishId,
+    tokenHash,
+    expiresAt,
+  });
+
+  return rawToken;
 }
 
 /**
@@ -37,21 +58,17 @@ export async function issueAndSendRecipientConsent(
     return { sent: false, skipped: true };
   }
 
-  const rawToken = generateRandomTokenHex(32);
-  const tokenHash = hashConsentToken(rawToken);
-  const expiresAt = new Date(Date.now() + CONSENT_TOKEN_TTL_MS).toISOString();
+  const sender = getEmailSender();
+  if (!isEmailSenderConfigured(sender)) {
+    return { sent: false, skipped: true };
+  }
 
-  await store.createRecipientConsentToken({
-    wishId: target.id,
-    tokenHash,
-    expiresAt,
-  });
-
+  const rawToken = await createConsentTokenForWish(target.id);
   const env = getServerEnv();
   const consentUrl = buildConsentVerificationUrl(rawToken);
 
   try {
-    return await getEmailSender().sendRecipientConsentEmail({
+    return await sender.sendRecipientConsentEmail({
       to: target.recipient_email,
       consentUrl,
       wishTitle: target.title,
